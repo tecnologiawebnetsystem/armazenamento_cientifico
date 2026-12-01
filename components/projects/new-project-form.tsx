@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
+import { UnauthorizedAccessDialog } from "@/components/shared/unauthorized-access-dialog"
 import { ResponsibleUserAutocomplete } from "@/components/projects/responsible-user-autocomplete"
 import {
   Card,
@@ -70,6 +71,7 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
   const [pastaMae, setPastaMae] = useState("")
   const [descricao, setDescricao] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [unauthorizedDialogOpen, setUnauthorizedDialogOpen] = useState(false)
   const [isSyncingNetwork, setIsSyncingNetwork] = useState(false)
   const [syncingFolderName, setSyncingFolderName] = useState("")
   const [syncSummary, setSyncSummary] = useState<{
@@ -129,11 +131,15 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
       setIsSyncingNetwork(false)
     } catch (err: unknown) {
       setIsSyncingNetwork(false)
-      toast.error(
-        err instanceof ApiError
-          ? err.message
-          : "Não foi possível criar o projeto."
-      )
+      if (err instanceof ApiError && err.status === 403) {
+        setUnauthorizedDialogOpen(true)
+      } else {
+        toast.error(
+          err instanceof ApiError
+            ? err.message
+            : "Não foi possível criar o projeto."
+        )
+      }
     } finally {
       setIsSubmitting(false)
     }
@@ -141,6 +147,11 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
 
   return (
     <>
+      <UnauthorizedAccessDialog
+        open={unauthorizedDialogOpen}
+        onOpenChange={setUnauthorizedDialogOpen}
+        action="criar"
+      />
       <Dialog open={isSyncingNetwork} onOpenChange={() => undefined}>
         <DialogContent
           className="overflow-hidden rounded-2xl border-border/80 p-0 shadow-2xl sm:max-w-2xl"
