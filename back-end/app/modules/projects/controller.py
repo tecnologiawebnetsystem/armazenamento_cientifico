@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import CurrentUser, require_capabilities
 from app.core.authorization import require_capability
+from app.core.config import settings
 from app.core.exceptions import ConflictException
 from app.db.session import get_session
 from app.modules.projects.models import Project, ProjectAccessGroup, ProjectGroup
@@ -37,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 
 def get_service(session: Annotated[AsyncSession, Depends(get_session)]) -> ProjectService:
-    return ProjectService(ProjectRepository(session))
+    return ProjectService(ProjectRepository(session), audit_folder=settings.audit_folder)
 
 
 def serialize_project(
@@ -173,6 +174,8 @@ async def update_project(
         project = await service.update_project(project_id, data)
     except LookupError as error:
         raise project_not_found() from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     except SQLAlchemyError as error:
         logger.exception("project_status_update_failed project_id=%s", project_id)
         raise HTTPException(

@@ -18,8 +18,26 @@ from app.modules.projects.schemas import (
 
 
 class ProjectService:
-    def __init__(self, repository: ProjectRepository):
+    def __init__(self, repository: ProjectRepository, audit_folder: str = ""):
         self.repository = repository
+        self.audit_folder = audit_folder.strip()
+
+    def _validate_parent_folder(self, parent_folder: str | None) -> None:
+        if not self.audit_folder:
+            return
+
+        def normalize(path: str) -> str:
+            return path.strip().replace("/", "\\").rstrip("\\").casefold()
+
+        allowed_root = normalize(self.audit_folder)
+        requested_path = normalize(parent_folder or "")
+        if requested_path != allowed_root and not requested_path.startswith(
+            f"{allowed_root}\\"
+        ):
+            raise ValueError(
+                "O caminho da pasta mãe deve estar dentro da pasta permitida "
+                f"configurada em AUDIT_FOLDER ({self.audit_folder})."
+            )
 
     async def list_projects(self, user_id: str, role: str) -> list[Project]:
         return await self.repository.list_visible(user_id, role)
@@ -35,6 +53,7 @@ class ProjectService:
             raise ConflictException("Código de projeto já existente")
 
     async def create_project(self, data: ProjectCreate) -> Project:
+        self._validate_parent_folder(data.pastaMae)
         area = await self.repository.lock_active_area(data.areaResponsavel)
         if not area:
             raise ValueError("Área responsável inválida ou inativa")
@@ -100,6 +119,8 @@ class ProjectService:
         project = await self.repository.find_by_id(project_id)
         if not project:
             raise LookupError("Projeto não encontrado")
+        if data.pastaMae is not None:
+            self._validate_parent_folder(data.pastaMae)
         values = {
             "name": data.nome,
             "responsible_area": data.areaResponsavel,
