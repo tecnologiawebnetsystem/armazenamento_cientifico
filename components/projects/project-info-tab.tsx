@@ -4,14 +4,16 @@ import { useMemo, useState } from "react"
 import useSWR, { useSWRConfig } from "swr"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { getResponsibleAreas, updateProject } from "@/lib/api-client"
+import { ApiError, getResponsibleAreas, updateProject } from "@/lib/api-client"
 import { Building2Icon, CircleCheckIcon, ClipboardListIcon } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Field, FieldLabel, FieldDescription } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { UnauthorizedAccessDialog } from "@/components/shared/unauthorized-access-dialog"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { Project, ProjectStatus } from "@/lib/types"
+import { toast } from "sonner"
 
 const statusOptions: { value: ProjectStatus; label: string }[] = [
   { value: "ativo", label: "Ativo" },
@@ -34,6 +36,7 @@ export function ProjectInfoTab({
   const [descricao, setDescricao] = useState(project.descricao)
   const [status, setStatus] = useState(project.status)
   const [saving, setSaving] = useState(false)
+  const [unauthorizedDialogOpen, setUnauthorizedDialogOpen] = useState(false)
   const { data: responsibleAreasData } = useSWR("responsible-areas", getResponsibleAreas, { revalidateOnFocus: false })
   const responsibleAreas = useMemo(() => {
     const areas = responsibleAreasData?.areas ?? []
@@ -53,6 +56,12 @@ export function ProjectInfoTab({
       await mutate(["project", project.id])
       setIsEditing(false)
       router.refresh()
+    } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 403) {
+        setUnauthorizedDialogOpen(true)
+      } else {
+        toast.error(error instanceof Error ? error.message : "Não foi possível salvar as alterações.")
+      }
     } finally {
       setSaving(false)
     }
@@ -60,6 +69,11 @@ export function ProjectInfoTab({
 
   return (
     <div className="space-y-5">
+      <UnauthorizedAccessDialog
+        open={unauthorizedDialogOpen}
+        onOpenChange={setUnauthorizedDialogOpen}
+        action="alterar"
+      />
       <div className="grid gap-3 sm:grid-cols-3" aria-label="Resumo do projeto">
         <div className="flex items-center gap-3 border-l-4 border-petrobras-green bg-petrobras-green/5 px-4 py-3">
           <CircleCheckIcon className="size-5 text-petrobras-green" aria-hidden="true" />
