@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { toast } from "sonner"
 import {
   CheckCircle2Icon,
   ClipboardListIcon,
@@ -18,7 +17,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
-import { UnauthorizedAccessDialog } from "@/components/shared/unauthorized-access-dialog"
+import { ProjectOperationAlertDialog } from "@/components/shared/project-operation-alert-dialog"
 import { ResponsibleUserAutocomplete } from "@/components/projects/responsible-user-autocomplete"
 import {
   Card,
@@ -71,7 +70,7 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
   const [pastaMae, setPastaMae] = useState("")
   const [descricao, setDescricao] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [unauthorizedDialogOpen, setUnauthorizedDialogOpen] = useState(false)
+  const [operationAlert, setOperationAlert] = useState<{ title: string; description: string } | null>(null)
   const [isSyncingNetwork, setIsSyncingNetwork] = useState(false)
   const [syncingFolderName, setSyncingFolderName] = useState("")
   const [syncSummary, setSyncSummary] = useState<{
@@ -87,9 +86,10 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
       !gestorProjeto.trim() ||
       !pastaMae.trim()
     ) {
-      toast.error(
-        "Preencha os campos obrigatórios, incluindo ao menos um gestor."
-      )
+      setOperationAlert({
+        title: "Verifique os campos obrigatórios",
+        description: "Preencha os campos obrigatórios, incluindo ao menos um gestor.",
+      })
       return
     }
     setIsSubmitting(true)
@@ -132,13 +132,15 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
     } catch (err: unknown) {
       setIsSyncingNetwork(false)
       if (err instanceof ApiError && err.status === 403) {
-        setUnauthorizedDialogOpen(true)
+        setOperationAlert({
+          title: "Não autorizado",
+          description: "Seu perfil não tem permissão para criar esta área de rede. Se você acredita que deveria ter acesso, solicite a liberação ao administrador responsável pelo SIGAC.",
+        })
       } else {
-        toast.error(
-          err instanceof ApiError
-            ? err.message
-            : "Não foi possível criar o projeto."
-        )
+        setOperationAlert({
+          title: "Não foi possível criar a área de rede",
+          description: err instanceof Error ? err.message : "Ocorreu um erro inesperado ao criar a área de rede.",
+        })
       }
     } finally {
       setIsSubmitting(false)
@@ -147,10 +149,13 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
 
   return (
     <>
-      <UnauthorizedAccessDialog
-        open={unauthorizedDialogOpen}
-        onOpenChange={setUnauthorizedDialogOpen}
-        action="criar"
+      <ProjectOperationAlertDialog
+        open={operationAlert !== null}
+        onOpenChange={(open) => {
+          if (!open) setOperationAlert(null)
+        }}
+        title={operationAlert?.title ?? ""}
+        description={operationAlert?.description ?? ""}
       />
       <Dialog open={isSyncingNetwork} onOpenChange={() => undefined}>
         <DialogContent
