@@ -1,6 +1,6 @@
 "use client"
 
-import { ShieldXIcon } from "lucide-react"
+import { CircleAlertIcon } from "lucide-react"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -12,14 +12,16 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
-export function UnauthorizedAccessDialog({
+export function ProjectOperationAlertDialog({
   open,
   onOpenChange,
-  action,
+  title,
+  description,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  action: "criar" | "alterar"
+  title: string
+  description: string
 }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -28,12 +30,12 @@ export function UnauthorizedAccessDialog({
         <div className="flex flex-col gap-5 p-5 sm:p-6">
           <AlertDialogHeader className="gap-3">
             <AlertDialogMedia className="mb-0 rounded-xl bg-petrobras-yellow/15 text-petrobras-green">
-              <ShieldXIcon aria-hidden="true" />
+              <CircleAlertIcon aria-hidden="true" />
             </AlertDialogMedia>
             <div className="flex flex-col gap-2">
-              <AlertDialogTitle className="text-lg font-semibold">Não autorizado</AlertDialogTitle>
+              <AlertDialogTitle className="text-lg font-semibold">{title}</AlertDialogTitle>
               <AlertDialogDescription className="text-sm leading-6 text-foreground/75">
-                Seu perfil não tem permissão para {action} esta área de rede. Se você acredita que deveria ter acesso, solicite a liberação ao administrador responsável pelo SIGAC.
+                {description}
               </AlertDialogDescription>
             </div>
           </AlertDialogHeader>
