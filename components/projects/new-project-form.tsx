@@ -137,9 +137,16 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
           description: "Seu perfil não tem permissão para criar esta área de rede. Se você acredita que deveria ter acesso, solicite a liberação ao administrador responsável pelo SIGAC.",
         })
       } else {
+        const errorMessage = err instanceof Error ? err.message : ""
+        const isUnauthorizedFolderPath =
+          errorMessage.includes("AUDIT_FOLDER") ||
+          errorMessage.includes("pasta permitida configurada")
+
         setOperationAlert({
           title: "Não foi possível criar a área de rede",
-          description: err instanceof Error ? err.message : "Ocorreu um erro inesperado ao criar a área de rede.",
+          description: isUnauthorizedFolderPath
+            ? "A pasta informada não está em um local autorizado para armazenamento. Confira o caminho ou fale com o administrador para saber qual pasta utilizar."
+            : errorMessage || "Ocorreu um erro inesperado ao criar a área de rede.",
         })
       }
     } finally {
