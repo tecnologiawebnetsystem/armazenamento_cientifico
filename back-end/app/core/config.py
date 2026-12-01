@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     security_headers_enabled: bool = True
     cookie_domain: str | None = None
     audit_retention_days: int = 365
+    audit_folder: str = Field(default="", validation_alias="AUDIT_FOLDER")
     servicenow_api_base_url: str = ""
     servicenow_api_token: str = ""
     servicenow_status_map_json: str = ""
