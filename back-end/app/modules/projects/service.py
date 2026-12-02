@@ -20,23 +20,30 @@ from app.modules.projects.schemas import (
 class ProjectService:
     def __init__(self, repository: ProjectRepository, audit_folder: str = ""):
         self.repository = repository
-        self.audit_folder = audit_folder.strip()
+        self.audit_folders = [
+            folder.strip()
+            for folder in audit_folder.replace(";", ",").split(",")
+            if folder.strip()
+        ]
 
     def _validate_parent_folder(self, parent_folder: str | None) -> None:
-        if not self.audit_folder:
+        if not self.audit_folders:
             return
 
         def normalize(path: str) -> str:
             return path.strip().replace("/", "\\").rstrip("\\").casefold()
 
-        allowed_root = normalize(self.audit_folder)
         requested_path = normalize(parent_folder or "")
-        if requested_path != allowed_root and not requested_path.startswith(
-            f"{allowed_root}\\"
-        ):
+        is_allowed = any(
+            requested_path == normalize(folder)
+            or requested_path.startswith(f"{normalize(folder)}\\")
+            for folder in self.audit_folders
+        )
+        if not is_allowed:
+            allowed_folders = "; ".join(self.audit_folders)
             raise ValueError(
                 "O caminho da pasta mãe deve estar dentro da pasta permitida "
-                f"configurada em AUDIT_FOLDER ({self.audit_folder})."
+                f"configurada em AUDIT_FOLDER ({allowed_folders})."
             )
 
     async def list_projects(self, user_id: str, role: str) -> list[Project]:
