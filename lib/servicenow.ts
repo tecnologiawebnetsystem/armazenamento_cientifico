@@ -38,19 +38,21 @@ export interface ServiceNowAuditEntry {
   correlationId?: string
 }
 
+export interface ServiceNowNetworkArea {
+  name: string
+  path: string
+  description: string
+  responsibleArea: string
+  attributes: Array<{ label: string; value: string }>
+}
+
 export interface ServiceNowRitm {
   ritmNumber: string
   requestNumber: string
   requestedBy: string
   requestedAt: string
   status: ServiceNowRequestStatus
-  networkArea: {
-    name: string
-    path: string
-    description: string
-    responsibleArea: string
-    attributes?: Array<{ label: string; value: string }>
-  }
+  networkArea: ServiceNowNetworkArea
   responsibles: ServiceNowResponsible[]
   accessGroups: ServiceNowAccessGroup[]
   queryInfo?: {
@@ -75,8 +77,11 @@ export interface ServiceNowQueryLog {
 
 export interface ServiceNowAccessOperationRequest {
   ritmNumber: string
+  requestNumber: string
   groupId: string
   operation: AccessOperation
+  networkArea: ServiceNowNetworkArea
+  responsibles: ServiceNowResponsible[]
 }
 
 export interface ServiceNowAccessOperationResult {
@@ -129,6 +134,8 @@ export function validateServiceNowRitmPayload(payload: unknown): { data: Service
   } else {
     if (typeof request.networkArea.name !== "string" || !request.networkArea.name.trim()) issues.push("Nome da área de rede ausente.")
     if (typeof request.networkArea.path !== "string" || !request.networkArea.path.trim()) issues.push("Caminho da área de rede ausente.")
+    if (typeof request.networkArea.responsibleArea !== "string" || !request.networkArea.responsibleArea.trim()) issues.push("Área responsável ausente.")
+    if (!Array.isArray(request.networkArea.attributes) || request.networkArea.attributes.length === 0 || request.networkArea.attributes.some((attribute) => !attribute || typeof attribute.label !== "string" || !attribute.label.trim() || typeof attribute.value !== "string" || !attribute.value.trim())) issues.push("Atributos necessários da área de rede ausentes ou inválidos.")
   }
   if (!Array.isArray(request.responsibles) || request.responsibles.length === 0 || request.responsibles.some((person) => !person || typeof person.name !== "string" || !person.name.trim() || typeof person.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email) || typeof person.role !== "string" || !person.role.trim())) issues.push("A lista de responsáveis está vazia ou possui nome, e-mail ou função inválidos.")
   if (!Array.isArray(request.accessGroups) || request.accessGroups.length === 0 || request.accessGroups.some((group) => !group || typeof group.id !== "string" || !group.id || typeof group.name !== "string" || !group.name.trim() || !validPermissions.has(group.permission) || !["concessao", "revogacao"].includes(group.operation) || !Number.isInteger(group.members) || group.members < 0)) issues.push("A lista de grupos está vazia ou possui atributos inválidos.")
@@ -148,6 +155,7 @@ const demoRequests: ServiceNowRitm[] = [
       path: "\\\\rede-demo\\areas\\pesquisa-exemplo",
       description: "Área fictícia para demonstrar o fluxo de acesso a dados científicos.",
       responsibleArea: "Área de pesquisa demonstrativa",
+      attributes: [{ label: "Classificação", value: "Uso interno" }, { label: "Política de acesso", value: "Aprovação do responsável" }],
     },
     responsibles: [
       { name: "Responsável demonstrativo 01", email: "responsavel01@example.com", role: "Responsável pela área" },
@@ -169,6 +177,7 @@ const demoRequests: ServiceNowRitm[] = [
       name: "Projeto demonstrativo de geofísica",
       path: "\\\\rede-demo\\areas\\geofisica-exemplo",
       description: "Repositório fictício para demonstrar uma solicitação concluída.",
+      attributes: [{ label: "Classificação", value: "Uso interno" }, { label: "Política de acesso", value: "Aprovação do responsável" }],
       responsibleArea: "Área demonstrativa de geofísica",
     },
     responsibles: [
@@ -192,6 +201,7 @@ const demoRequests: ServiceNowRitm[] = [
       path: "\\\\rede-demo\\areas\\geologia-computacional",
       description: "Solicitação de acesso demonstrativa para análise de dados geológicos.",
       responsibleArea: "Área demonstrativa de geologia",
+      attributes: [{ label: "Classificação", value: "Uso interno" }, { label: "Política de acesso", value: "Aprovação do responsável" }],
     },
     responsibles: [{ name: "Responsável demonstrativo 03", email: "responsavel03@example.com", role: "Responsável pela área" }],
     accessGroups: [
@@ -211,6 +221,7 @@ const demoRequests: ServiceNowRitm[] = [
       path: "\\\\rede-demo\\areas\\laboratorio-materiais",
       description: "Solicitação de acesso demonstrativa a dados de laboratório.",
       responsibleArea: "Área demonstrativa de materiais",
+      attributes: [{ label: "Classificação", value: "Uso interno" }, { label: "Política de acesso", value: "Aprovação do responsável" }],
     },
     responsibles: [{ name: "Responsável demonstrativo 04", email: "responsavel04@example.com", role: "Responsável pela área" }],
     accessGroups: [
@@ -229,6 +240,7 @@ const demoRequests: ServiceNowRitm[] = [
       path: "\\\\rede-demo\\areas\\bioinformatica-aplicada",
       description: "Solicitação de acesso demonstrativa a conjuntos de dados de pesquisa.",
       responsibleArea: "Área demonstrativa de bioinformática",
+      attributes: [{ label: "Classificação", value: "Uso interno" }, { label: "Política de acesso", value: "Aprovação do responsável" }],
     },
     responsibles: [{ name: "Responsável demonstrativo 05", email: "responsavel05@example.com", role: "Responsável pela área" }],
     accessGroups: [

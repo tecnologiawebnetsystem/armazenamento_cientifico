@@ -70,9 +70,11 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
     if (!activeRitm) return []
     const validResponsibles = activeRitm.responsibles.filter((person) => person.name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email)).length
     const validGroups = activeRitm.accessGroups.filter((group) => group.name.trim() && group.members >= 0 && group.permission && group.operation).length
+    const validAttributes = activeRitm.networkArea.attributes.filter((attribute) => attribute.label.trim() && attribute.value.trim()).length
     return [
       { label: "Identificação da solicitação", detail: `RITM ${activeRitm.ritmNumber} · solicitação ${activeRitm.requestNumber || "sem número"}`, valid: /^RITM\d{5,}$/i.test(activeRitm.ritmNumber) && Boolean(activeRitm.requestNumber) },
-      { label: "Área e caminho de rede", detail: activeRitm.networkArea.path || "Nome e caminho de rede precisam ser informados.", valid: Boolean(activeRitm.networkArea.name.trim() && activeRitm.networkArea.path.trim()) },
+      { label: "Área e caminho de rede", detail: `${activeRitm.networkArea.name} · ${activeRitm.networkArea.path}`, valid: Boolean(activeRitm.networkArea.name.trim() && activeRitm.networkArea.path.trim() && activeRitm.networkArea.responsibleArea.trim()) },
+      { label: "Atributos para provisionamento", detail: `${validAttributes} atributo(s) da área disponíveis para o fluxo.`, valid: activeRitm.networkArea.attributes.length > 0 && validAttributes === activeRitm.networkArea.attributes.length },
       { label: "Responsáveis identificados", detail: `${validResponsibles} de ${activeRitm.responsibles.length} contatos com nome e e-mail válidos.`, valid: activeRitm.responsibles.length > 0 && validResponsibles === activeRitm.responsibles.length },
       { label: "Grupos e permissões", detail: `${validGroups} de ${activeRitm.accessGroups.length} grupos com operação e permissão definidas.`, valid: activeRitm.accessGroups.length > 0 && validGroups === activeRitm.accessGroups.length },
     ]
@@ -253,7 +255,14 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
     setOperationRuns((current) => ({ ...current, [groupId]: { status: "Processando", attempts, attemptedAt: new Date().toISOString() } }))
 
     try {
-      const result = await gateway.processAccessOperation({ ritmNumber: activeRitm.ritmNumber, groupId, operation: group.operation })
+      const result = await gateway.processAccessOperation({
+        ritmNumber: activeRitm.ritmNumber,
+        requestNumber: activeRitm.requestNumber,
+        groupId,
+        operation: group.operation,
+        networkArea: activeRitm.networkArea,
+        responsibles: activeRitm.responsibles,
+      })
       if (result.status === "Falha") {
         const category = result.failureCategory ?? "Integração"
         setOperationRuns((current) => ({ ...current, [groupId]: { status: "Falha", attempts, attemptedAt: result.completedAt, failureCategory: category, message: result.message } }))
