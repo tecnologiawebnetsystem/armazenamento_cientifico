@@ -9,7 +9,7 @@ export function RouteAccessGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const { menus, permissions, role, isReady, error } = usePermissions()
-  const hasServiceNowPermission = pathname === "/integracoes/servicenow" && (role === "admin" || permissions.includes("integracao-servicenow"))
+  const hasServiceNowPermission = pathname === "/integracoes/servicenow" && (role === "analista" || permissions.includes("integracao-servicenow"))
   const isAuthorized = menus.some((menu) => routeMatches(pathname, menu.rota)) || hasServiceNowPermission
   const fallbackRoute = menus[0]?.rota ?? "/forbidden"
 

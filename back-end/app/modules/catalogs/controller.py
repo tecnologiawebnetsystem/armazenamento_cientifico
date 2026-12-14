@@ -16,6 +16,17 @@ router = APIRouter(prefix="/api", tags=["Catalogs"])
 
 CONFIGURATION_RESOURCES = frozenset(CatalogsRepository.CONFIGURATION_MODELS)
 
+# "Gerenciar módulos" cobre estrutura e segurança; "Gerenciar parâmetros" cobre os cadastros gerais.
+MODULE_RESOURCES = frozenset({
+    "modules", "menus", "permissions", "profiles", "menu_permissions", "profile_permissions", "profile_modules",
+})
+
+
+def require_configuration_access(user: Any, resource: str) -> None:
+    if resource not in CONFIGURATION_RESOURCES:
+        raise HTTPException(status_code=404, detail="Recurso de configuração inválido")
+    require_capability(user, "configure_modules" if resource in MODULE_RESOURCES else "configure_parameters")
+
 
 def get_service(session: Annotated[AsyncSession, Depends(get_session)]) -> CatalogsService:
     return CatalogsService(CatalogsRepository(session))
@@ -33,32 +44,24 @@ async def catalogs(service: Service, _: Annotated[dict, Depends(require_capabili
 
 @router.get("/configurations/{resource}")
 async def configurations(resource: str, service: Service, user: CurrentUser):
-    if resource not in CONFIGURATION_RESOURCES:
-        raise HTTPException(status_code=404, detail="Recurso de configuração inválido")
-    require_capability(user, "configure")
+    require_configuration_access(user, resource)
     return await service.configurations(resource)
 
 
 @router.post("/configurations/{resource}")
 async def create_configuration(resource: str, service: Service, user: CurrentUser, payload: ConfigurationPayload):
-    if resource not in CONFIGURATION_RESOURCES:
-        raise HTTPException(status_code=404, detail="Recurso de configuração inválido")
-    require_capability(user, "configure")
+    require_configuration_access(user, resource)
     return await service.create_configuration(resource, payload)
 
 
 @router.patch("/configurations/{resource}/{identifier}")
 async def update_configuration(resource: str, identifier: str, service: Service, user: CurrentUser, payload: ConfigurationPayload):
-    if resource not in CONFIGURATION_RESOURCES:
-        raise HTTPException(status_code=404, detail="Recurso de configuração inválido")
-    require_capability(user, "configure")
+    require_configuration_access(user, resource)
     return await service.update_configuration(resource=resource, identifier=identifier, data=payload, current_user=user)
 
 
 @router.delete("/configurations/{resource}/{identifier}")
 async def delete_configuration(resource: str, identifier: str, service: Service, user: CurrentUser):
-    if resource not in CONFIGURATION_RESOURCES:
-        raise HTTPException(status_code=404, detail="Recurso de configuração inválido")
-    require_capability(user, "configure")
+    require_configuration_access(user, resource)
     await service.delete_configuration(resource, identifier)
     return {"deleted": True}

@@ -3,29 +3,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4, landscape
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.lib.units import mm
-from reportlab.platypus import (
-    BaseDocTemplate,
-    Flowable,
-    Frame,
-    PageBreak,
-    PageTemplate,
-    Paragraph,
-    Spacer,
-)
-
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "back-end/database/postgresql-schema.sql"
-OUTPUT = ROOT / "docs/SIGAC-modelo-dados.pdf"
+OUTPUT = ROOT / "docs/SIGAC-modelo-dados.html"
 LOGO = ROOT / "public/images/petrobras-full-logo.png"
-PAGE = landscape(A4)
-GREEN = colors.HexColor("#007F3E")
-DARK = colors.HexColor("#0B253E")
-PALE = colors.HexColor("#E8F1EC")
-MUTED = colors.HexColor("#557064")
 
 TABLE_USAGE = {
     "profiles": ("Perfis dos usuários e autorização", "app/login/page.tsx; app/(app)/layout.tsx; hooks/use-permissions.ts", "GET /api/auth/session; GET/PUT /api/permissions"),
@@ -81,123 +62,124 @@ def parse_schema(text: str) -> list[dict]:
     return tables
 
 
-class ERPage(Flowable):
-    def __init__(self, tables):
-        super().__init__()
-        self.tables = tables
-        self.width = 257 * mm
-        self.height = 150 * mm
-
-    def wrap(self, avail_width, avail_height):
-        return self.width, self.height
-
-    def draw(self):
-        canvas = self.canv
-        box_w, gap = 61 * mm, 6 * mm
-        top = self.height - 4 * mm
-        positions = {}
-        for index, table in enumerate(self.tables):
-            x = index * (box_w + gap)
-            visible = min(len(table["columns"]), 14)
-            box_h = (visible + 2) * 5.3 * mm
-            y = top - box_h
-            positions[table["name"]] = (x, y, box_w, box_h)
-            canvas.setStrokeColor(DARK)
-            canvas.setLineWidth(0.6)
-            canvas.setFillColor(colors.white)
-            canvas.rect(x, y, box_w, box_h, fill=1, stroke=1)
-            canvas.setFillColor(PALE)
-            canvas.rect(x, y + box_h - 11 * mm, box_w, 11 * mm, fill=1, stroke=0)
-            canvas.setFillColor(DARK)
-            canvas.setFont("Helvetica-Bold", 8.5)
-            canvas.drawCentredString(x + box_w / 2, y + box_h - 7.2 * mm, table["name"].upper())
-            row_y = y + box_h - 17 * mm
-            for col, typ, required in table["columns"][:visible]:
-                label = f"PK {col} : {typ}" if col in table["pks"] else f"{col} : {typ}"
-                if required and col not in table["pks"]:
-                    label += " *"
-                canvas.setFillColor(DARK if col in table["pks"] else colors.HexColor("#30443A"))
-                canvas.setFont("Helvetica-Bold" if col in table["pks"] else "Helvetica", 6.8)
-                canvas.drawString(x + 3 * mm, row_y, label[:39])
-                row_y -= 5.3 * mm
-            if len(table["columns"]) > visible:
-                canvas.setFont("Helvetica-Oblique", 6.5)
-                canvas.setFillColor(MUTED)
-                canvas.drawString(x + 3 * mm, y + 3 * mm, f"+ {len(table['columns']) - visible} campos")
-        for table in self.tables:
-            x, y, w, h = positions[table["name"]]
-            for _, target, _ in table["fks"]:
-                if target in positions:
-                    tx, ty, _, th = positions[target]
-                    canvas.setStrokeColor(GREEN)
-                    canvas.setLineWidth(0.8)
-                    canvas.line(x + w, y + h / 2, tx, ty + th / 2)
+def _esc(text: str) -> str:
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def header_footer(canvas, doc):
-    canvas.saveState()
-    width, height = PAGE
-    canvas.setStrokeColor(GREEN)
-    canvas.setLineWidth(1.2)
-    canvas.line(16 * mm, height - 17 * mm, width - 16 * mm, height - 17 * mm)
+def _logo_data_uri() -> str:
     if LOGO.exists():
-        canvas.drawImage(str(LOGO), 16 * mm, height - 14 * mm, width=31 * mm, height=7 * mm, preserveAspectRatio=True, mask="auto")
-    canvas.setFillColor(DARK)
-    canvas.setFont("Helvetica-Bold", 10)
-    canvas.drawString(51 * mm, height - 11.5 * mm, "SIGAC — Sistema de Gestão de Acesso ao Armazenamento Científico")
-    canvas.setFillColor(MUTED)
-    canvas.setFont("Helvetica", 7)
-    canvas.drawString(16 * mm, 9 * mm, "Tabelas e campos · fonte: back-end/database/postgresql-schema.sql")
-    canvas.drawRightString(width - 16 * mm, 9 * mm, f"Página {doc.page}")
-    canvas.restoreState()
+        import base64
+        import imghdr
+        mime = "image/" + {"png": "png", "jpg": "jpeg", "jpeg": "jpeg"}.get(imghdr.what(LOGO), "png")
+        return f"data:{mime};base64,{base64.b64encode(LOGO.read_bytes()).decode()}"
+    return ""
+
+
+def _render_er_grid(tables: list[dict], title: str) -> str:
+    html = f'<div class="er-grid"><h2>{_esc(title)}</h2>'
+    for t in tables:
+        visible = min(len(t["columns"]), 14)
+        cols = ""
+        for col, typ, required in t["columns"][:visible]:
+            is_pk = col in t["pks"]
+            label = f"PK {col} : {typ}" if is_pk else f"{col} : {typ}"
+            if required and not is_pk:
+                label += " *"
+            cls = "pk" if is_pk else "col"
+            cols += f'<div class="{cls}">{_esc(label)}</div>'
+        note = f'<div class="er-box-note">+ {len(t["columns"]) - visible} campos</div>' if len(t["columns"]) > visible else ""
+        html += f'<div class="er-box"><div class="er-box-header">{_esc(t["name"].upper())}</div><div class="er-box-rows">{cols}</div>{note}</div>'
+    html += "</div>"
+    return html
+
+
+def _render_inventory(tables: list[dict]) -> str:
+    html = ""
+    for table in tables:
+        fk_map = {col: (target, tcol) for col, target, tcol in table["fks"]}
+        fields = []
+        for col, typ, required in table["columns"]:
+            markers = []
+            if col in table["pks"]:
+                markers.append("PK")
+            if col in fk_map:
+                target, tcol = fk_map[col]
+                markers.append(f"FK &rarr; {target}.{tcol}")
+            if required:
+                markers.append("NOT NULL")
+            suffix = f" ({'; '.join(markers)})" if markers else ""
+            fields.append(f"<b>{_esc(col)}</b> &middot; {_esc(typ)}{_esc(suffix)}")
+        purpose, fe, ep = TABLE_USAGE.get(table["name"], ("Uso não identificado no código atual", "&mdash;", "&mdash;"))
+        html += (
+            f'<div class="inv-table"><h2>{_esc(table["name"])}</h2>'
+            f'<div class="inv-fields">{"<br>".join(fields)}</div>'
+            f'<div class="inv-usage"><b>Finalidade:</b> {_esc(purpose)}<br>'
+            f'<b>Frontend:</b> {_esc(fe)}<br><b>Endpoints:</b> {_esc(ep)}</div></div>'
+        )
+    return html
 
 
 def main():
     tables = parse_schema(SCHEMA.read_text(encoding="utf-8"))
     if not tables:
         raise RuntimeError("Schema vazio: nenhum CREATE TABLE foi encontrado")
-    styles = getSampleStyleSheet()
-    title = ParagraphStyle("title", parent=styles["Title"], fontName="Helvetica-Bold", fontSize=22, textColor=DARK, spaceAfter=8)
-    body = ParagraphStyle("body", parent=styles["BodyText"], fontSize=10, leading=15, textColor=MUTED)
-    frame = Frame(16 * mm, 18 * mm, PAGE[0] - 32 * mm, PAGE[1] - 40 * mm, id="normal")
-    doc = BaseDocTemplate(str(OUTPUT), pagesize=PAGE, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=24 * mm, bottomMargin=18 * mm, title="SIGAC — Modelo de dados")
-    doc.addPageTemplates([PageTemplate(id="main", frames=frame, onPage=header_footer)])
-    story = [Spacer(1, 18 * mm), Paragraph("SIGAC — Tabelas e campos", title), Paragraph("Inventário das tabelas utilizadas pelo SIGAC, com campos físicos, chaves primárias, chaves estrangeiras, finalidade, páginas do frontend, arquivos e endpoints do backend.", body), Spacer(1, 12 * mm), Paragraph(f"Tabelas: {len(tables)}", title), Paragraph("Legenda: PK = chave primária; * = campo obrigatório; linhas verdes = relacionamentos FK.", body), PageBreak()]
+
+    logo_img = f'<img src="{_logo_data_uri()}" alt="Petrobras" style="height:7mm;position:absolute;top:2mm;left:0;">' if LOGO.exists() else ""
+
+    er_pages = ""
     for i in range(0, len(tables), 3):
-        group = tables[i:i + 3]
-        story += [Paragraph(f"Diagrama ER visual · tabelas {i + 1}–{i + len(group)} de {len(tables)}", title), Spacer(1, 5 * mm), ERPage(group)]
-        if i + 3 < len(tables):
-            story.append(PageBreak())
-    story += [PageBreak(), Paragraph("Inventário de tabelas e campos", title), Paragraph("Campos físicos, PKs e FKs das tabelas utilizadas pelo SiGAC.", body), Spacer(1, 5 * mm)]
-    for table in tables:
-        field_lines = []
-        fk_by_column = {column: (target, target_column) for column, target, target_column in table["fks"]}
-        for column, data_type, required in table["columns"]:
-            markers = []
-            if column in table["pks"]:
-                markers.append("PK")
-            if column in fk_by_column:
-                target, target_column = fk_by_column[column]
-                markers.append(f"FK → {target}.{target_column}")
-            if required:
-                markers.append("NOT NULL")
-            suffix = f" ({'; '.join(markers)})" if markers else ""
-            field_lines.append(f"<b>{column}</b> · {data_type}{suffix}")
-        purpose, frontend_files, endpoints = TABLE_USAGE.get(table["name"], ("Uso não identificado no código atual", "—", "—"))
-        usage = (
-            f"<b>Finalidade:</b> {purpose}<br/>"
-            f"<b>Frontend:</b> {frontend_files}<br/>"
-            f"<b>Endpoints:</b> {endpoints}"
+        group = tables[i : i + 3]
+        title = f"Diagrama ER visual &middot; tabelas {i + 1}&ndash;{i + len(group)} de {len(tables)}"
+        er_pages += (
+            '<div class="page-break">'
+            + _render_er_grid(group, title)
+            + "</div>"
         )
-        story += [
-            Paragraph(f"<b>{table['name']}</b>", body),
-            Paragraph("<br/>".join(field_lines), body),
-            Paragraph(usage, body),
-            Spacer(1, 5 * mm),
-        ]
-    doc.build(story)
+
+    html = f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>SIGAC — Modelo de dados</title><style>
+    @page {{ size: A4 landscape; margin: 18mm 16mm 14mm 16mm; @bottom-right {{ content: "Página " counter(page) " de " counter(pages); font-family: Arial, sans-serif; font-size: 7pt; color: #557064; }} }}
+    body {{ font-family: Arial, sans-serif; color: #0b253e; margin: 0; padding: 0; }}
+    .cover {{ padding-top: 40mm; }}
+    .cover h1 {{ color: #0b253e; font-size: 22pt; margin: 0 0 4pt; }}
+    .cover p {{ color: #5c6f7d; font-size: 10pt; margin: 0 0 14pt; }}
+    .cover .info {{ color: #0b253e; font-size: 14pt; font-weight: bold; }}
+    .cover .legend {{ color: #557064; font-size: 9pt; margin: 6pt 0 14pt; }}
+    .er-grid h2 {{ color: #0b253e; font-size: 11pt; margin: 4pt 0; }}
+    .er-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; margin: 8pt 0 20pt; }}
+    .er-box {{ border: 0.6pt solid #0b253e; border-radius: 2pt; background: #fff; overflow: hidden; }}
+    .er-box-header {{ background: #e8f1ec; padding: 4pt 5pt; font-weight: bold; font-size: 7.5pt; color: #0b253e; text-align: center; text-transform: uppercase; }}
+    .er-box-rows {{ padding: 2pt 5pt 3pt; font-size: 6pt; line-height: 1.5; }}
+    .er-box-rows .pk {{ font-weight: bold; }}
+    .er-box-rows .col {{ color: #30443a; }}
+    .er-box-note {{ font-size: 5.5pt; color: #557064; font-style: italic; padding: 1pt 5pt 2pt; }}
+    .inv-table h2 {{ color: #0b253e; font-size: 11pt; margin: 12pt 0 2pt; }}
+    .inv-fields {{ font-size: 8pt; color: #30443a; margin: 0 0 2pt; line-height: 1.55; }}
+    .inv-fields b {{ color: #0b253e; }}
+    .inv-usage {{ font-size: 7pt; color: #557064; margin: 0 0 10pt; line-height: 1.4; }}
+    .inv-usage b {{ color: #0b253e; }}
+    .page-break {{ page-break-before: always; }}
+    .page-header {{ position: fixed; top: 0; left: 16mm; right: 16mm; height: 14mm; border-bottom: 1pt solid #007f3e; }}
+    .page-header .title {{ position: absolute; top: 3.5mm; left: 33mm; font-size: 9pt; font-weight: bold; color: #0b253e; }}
+    .print-btn {{ position: fixed; top: 10px; right: 10px; z-index: 999; background: #007f3e; color: #fff; border: none; border-radius: 4px; padding: 8px 16px; font-size: 13px; cursor: pointer; }}
+    @@media print {{ .print-btn {{ display: none; }} }}
+</style></head><body>
+<div class="print-btn" onclick="window.print()">Imprimir / Salvar como PDF</div>
+<div class="page-header">{logo_img}<div class="title">SIGAC — Sistema de Gestão de Acesso ao Armazenamento Científico</div></div>
+<div class="cover">
+  <h1>SIGAC — Tabelas e campos</h1>
+  <p>Inventário das tabelas utilizadas pelo SIGAC, com campos físicos, chaves primárias, chaves estrangeiras, finalidade, páginas do frontend, arquivos e endpoints do backend.</p>
+  <div class="info">Tabelas: {len(tables)}</div>
+  <div class="legend">Legenda: PK = chave primária; * = campo obrigatório.</div>
+</div>
+<div class="page-break">{er_pages}</div>
+<div class="page-break">
+  <div class="inv-table"><h2>Inventário de tabelas e campos</h2></div>
+  <div style="color:#557064;font-size:9pt;margin:0 0 14pt;">Campos físicos, PKs e FKs das tabelas utilizadas pelo SiGAC.</div>
+  {_render_inventory(tables)}
+</div>
+</body></html>"""
+
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT.write_text(html, encoding="utf-8")
     print(f"Generated {OUTPUT} with {len(tables)} tables")
-
-
-if __name__ == "__main__":
-    main()
+    print("Abra o arquivo no navegador e pressione 'Imprimir / Salvar como PDF' ou Ctrl+P.")

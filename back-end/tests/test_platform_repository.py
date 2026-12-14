@@ -85,37 +85,37 @@ async def session(monkeypatch):
     async with maker() as db:
         # Seed de dados para os testes de platform
         db.add_all([
-            profile("ADM", "administrador"), profile("GER", "gerente"),
+            profile("ADM", "Administrador"), profile("RES", "Responsável"),
             area("redes", "Redes"), area("ti", "TI"),
             module("projetos", "Projetos", "/projetos", "folder", 1),
-            module("configuracoes", "Configurações", "/configuracoes", "settings", 10),
+            module("configuracoes", "Administração", "/configuracoes", "settings", 10),
             module("dashboard", "Dashboard", "/dashboard", "layout-dashboard", 0),
         ])
         await db.flush()
         db.add_all([
-            permission("projeto.visualizar", "projetos", "Ver"),
-            permission("administracao.configurar", "configuracoes", "Configurar"),
-            permission("dashboard.visualizar", "dashboard", "Dashboard"),
+            permission("projeto.visualizar", "projetos", "Visualizar área de rede"),
+            permission("administracao.modulos", "configuracoes", "Gerenciar módulos"),
+            permission("administracao.parametros", "configuracoes", "Gerenciar parâmetros"),
+            permission("dashboard.visualizar", "dashboard", "Visualizar Dashboard"),
         ])
         await db.flush()
         db.add_all([
-            ProfileModule(profile_id="ADM", module_id="projetos", can_view=True),
             ProfileModule(profile_id="ADM", module_id="configuracoes", can_view=True),
-            ProfileModule(profile_id="GER", module_id="projetos", can_view=True),
-            ProfilePermission(profile_id="ADM", permission_id="projeto.visualizar", allowed=True),
-            ProfilePermission(profile_id="ADM", permission_id="administracao.configurar", allowed=False),
-            ProfilePermission(profile_id="GER", permission_id="projeto.visualizar", allowed=True),
-            ProfilePermission(profile_id="GER", permission_id="administracao.configurar", allowed=True),
+            ProfileModule(profile_id="RES", module_id="projetos", can_view=True),
+            ProfilePermission(profile_id="ADM", permission_id="administracao.modulos", allowed=True),
+            ProfilePermission(profile_id="ADM", permission_id="administracao.parametros", allowed=True),
+            ProfilePermission(profile_id="RES", permission_id="projeto.visualizar", allowed=True),
+            ProfilePermission(profile_id="RES", permission_id="administracao.modulos", allowed=False),
         ])
         await db.flush()
         db.add_all([
-            menu("m-projetos", "projetos", "Projetos", "/projetos", "folder", 1),
-            menu("m-config", "configuracoes", "Configurações", "/configuracoes", "settings", 10),
+            menu("m-projetos", "projetos", "Área de Rede", "/projetos", "folder", 1),
+            menu("m-config", "configuracoes", "Administração", "/configuracoes", "settings", 10),
             menu("m-sem-modulo", None, "Sem modulo", "/x", "circle", 20),
             MenuPermission(menu_id="m-projetos", permission_id="projeto.visualizar", allowed=True),
-            MenuPermission(menu_id="m-config", permission_id="administracao.configurar", allowed=True),
-            card("c1", "projetos", "Projetos", "ADM,GER"), card("c2", "admin", "Admin", "ADM"),
-            card("c3", "inativo", "Inativo", "ADM,GER"),
+            MenuPermission(menu_id="m-config", permission_id="administracao.modulos", allowed=True),
+            card("c1", "projetos", "Projetos", "RES"), card("c2", "admin", "Admin", "ADM"),
+            card("c3", "inativo", "Inativo", "ADM,RES"),
             status("ativo", "ativo", "Ativo", True), status("encerrado", "encerrado", "Encerrado"),
             report_type("projetos", "projetos"), report_type("acessos", "acessos"),
         ])
@@ -185,24 +185,24 @@ async def test_access_map_includes_only_groups_with_project_associations(session
 
 
 async def test_context_returns_user_and_permissions_for_active_profile(session):
-    result = await PlatformRepository(session).context({"profile_id": "ADM", "id": "s1", "email": "a@x.com", "name": "Ana", "profile_name": "admin"})
+    result = await PlatformRepository(session).context({"profile_id": "ADM", "id": "s1", "email": "a@x.com", "name": "Ana", "profile_name": "Administrador"})
 
-    assert result["user"] == {"id": "s1", "email": "a@x.com", "nome": "Ana", "perfil_id": "ADM", "perfil_nome": "admin"}
-    assert result["permissions"] == ["projeto.visualizar"]
-    assert len(result["modules"]) == 2
-    assert {m["id"] for m in result["modules"]} == {"projetos", "configuracoes"}
-    assert {m["nome"] for m in result["modules"]} == {"Projetos", "Configurações"}
-    assert len(result["dashboardCards"]) == 2  # c1 e c2; c3 inativa
+    assert result["user"] == {"id": "s1", "email": "a@x.com", "nome": "Ana", "perfil_id": "ADM", "perfil_nome": "Administrador"}
+    assert result["permissions"] == ["administracao.modulos", "administracao.parametros"]
+    assert len(result["modules"]) == 1
+    assert {m["id"] for m in result["modules"]} == {"configuracoes"}
+    assert {m["nome"] for m in result["modules"]} == {"Administração"}
+    assert len(result["dashboardCards"]) == 1  # só c2 (admin); c1 é RES, c3 inativa
 
 
 async def test_context_excludes_menus_for_module_not_viewable_by_profile(session):
-    result = await PlatformRepository(session).context({"profile_id": "GER"})
+    result = await PlatformRepository(session).context({"profile_id": "RES"})
     assert any(m["id"] == "m-projetos" for m in result["menus"])
     assert not any(m["id"] == "m-config" for m in result["menus"])
 
 
 async def test_context_returns_menu_without_module_when_public(session):
-    result = await PlatformRepository(session).context({"profile_id": "GER"})
+    result = await PlatformRepository(session).context({"profile_id": "RES"})
     assert any(m["id"] == "m-sem-modulo" for m in result["menus"])
 
 
@@ -215,7 +215,7 @@ async def test_context_returns_empty_lists_for_no_profile(session):
 
 
 async def test_context_card_filter_matches_comma_separated_ids(session):
-    result = await PlatformRepository(session).context({"profile_id": "GER"})
+    result = await PlatformRepository(session).context({"profile_id": "RES"})
     assert {c["id"] for c in result["dashboardCards"]} == {"c1"}
 
 

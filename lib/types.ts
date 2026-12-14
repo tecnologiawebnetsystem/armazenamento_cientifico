@@ -6,15 +6,16 @@
  */
 
 /**
- * Perfis de acesso da plataforma:
- * - `admin`        → Administrador (governança total da plataforma)
- * - `gerente`      → Gerente do Projeto (conduz o projeto no dia a dia)
- * - `patrocinador` → Patrocinador (aprova acessos e acompanha resultados)
- * - `auditor`      → Auditor (somente leitura + trilha de auditoria)
- * - `operador`     → Operador (acesso exclusivo às configurações)
+ * Perfis de acesso da plataforma (profiles.role), alinhados ao CAV4:
+ * - `admin`        → ADM, Administrador (gerencia módulos e parâmetros do sistema)
+ * - `analista`     → ANL, Analista (gerencia áreas de rede, relatórios, auditoria e mapa de acessos)
+ * - `responsavel`  → RES, Responsável (consulta áreas de rede, relatórios e mapa de acessos)
+ * - `patrocinador` → PAT, Patrocinador (consulta áreas de rede, relatórios e mapa de acessos)
+ * - `auditor`      → AUD, Auditor (logs, auditoria e mapa de acessos)
+ * - `solicitante`  → SOL, Solicitante (sem acesso ao SIGAC)
  */
 export type Role =
-  "admin" | "gerente" | "patrocinador" | "auditor" | "solicitante" | "operador"
+  "admin" | "analista" | "responsavel" | "patrocinador" | "auditor" | "solicitante"
 
 /** Papel global ou de participação dentro de um projeto. */
 export type ProjectMemberRole = Role

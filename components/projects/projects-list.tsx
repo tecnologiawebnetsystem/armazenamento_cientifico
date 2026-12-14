@@ -121,7 +121,7 @@ export function ProjectsList({ canCreate }: { canCreate: boolean }) {
     [catalogAreas],
   )
 
-  const canManage = () => user?.perfilId === "ADM" || user?.role === "admin"
+  const canManage = () => Boolean(user?.permissions?.includes("projeto.editar"))
 
 
   const stats = useMemo(() => {

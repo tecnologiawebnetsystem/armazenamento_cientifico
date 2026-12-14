@@ -69,7 +69,7 @@ export default function ProjetoDetalhePage({
       <ProjectDetailTabs
         projectId={id}
         initialProject={project}
-        canManageMembers={user.role === "admin" || user.role === "gerente"}
+        canManageMembers={Boolean(user.permissions?.includes("projeto.editar"))}
       />
     </PageLayout>
   )

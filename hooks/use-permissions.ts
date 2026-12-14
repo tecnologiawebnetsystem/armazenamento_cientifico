@@ -6,19 +6,13 @@ export type Capability = string
 export function normalizeRole(role: Role | string | null | undefined): string {
   const aliases: Record<string, string> = {
     administrador: "admin",
-    administrator: "admin",
-    manager: "gerente",
-    viewer: "auditor",
-    sponsor: "patrocinador",
-    requester: "solicitante",
-    opr: "operador",
-    operator: "operador",
     adm: "admin",
-    ger: "gerente",
+    anl: "analista",
+    res: "responsavel",
+    "responsável": "responsavel",
     pat: "patrocinador",
     aud: "auditor",
-    audit: "auditor",
-    auditoria: "auditor",
+    sol: "solicitante",
   }
   const value = String(role ?? "").trim().toLowerCase()
   return aliases[value] ?? value
@@ -47,11 +41,11 @@ export function usePermissions() {
 export function roleLabel(role: Role | string | null | undefined) {
   switch (normalizeRole(role)) {
     case "admin": return "Administrador"
-    case "gerente": return "Responsável"
+    case "analista": return "Analista"
+    case "responsavel": return "Responsável"
     case "patrocinador": return "Patrocinador"
     case "auditor": return "Auditor"
     case "solicitante": return "Solicitante"
-    case "operador": return "Operador"
     default: return String(role ?? "Permissão não informada")
 
   }
@@ -59,17 +53,17 @@ export function roleLabel(role: Role | string | null | undefined) {
 
 export function roleDescription(role: Role) {
   switch (normalizeRole(role)) {
-    case "admin": return "Governança total da plataforma, usuários e parâmetros."
-    case "gerente": return "Aprova ou revoga acessos e consulta apenas seu escopo."
-    case "patrocinador": return "Consulta áreas de rede, relatórios, logs e mapas de acessos."
-    case "auditor": return "Somente leitura, com acesso à trilha de auditoria."
+    case "admin": return "Gerencia módulos e parâmetros administrativos do sistema."
+    case "analista": return "Gerencia áreas de rede, relatórios, auditoria e mapa de acessos."
+    case "responsavel": return "Consulta áreas de rede, relatórios e mapa de acessos."
+    case "patrocinador": return "Acompanha áreas de rede, relatórios e mapa de acessos."
+    case "auditor": return "Consulta registros de logs, auditoria e mapa de acessos."
     case "solicitante": return "Não possui acesso ao SIGAC."
-    case "operador": return "Acesso exclusivo às configurações da plataforma."
     default: return ""
   }
 }
 
-export const allRoles: Role[] = ["admin", "patrocinador", "auditor", "gerente", "solicitante", "operador"]
+export const allRoles: Role[] = ["admin", "analista", "responsavel", "patrocinador", "auditor", "solicitante"]
 
 export function useCan(capability: Capability) {
   const { hasCapability } = usePermissions()

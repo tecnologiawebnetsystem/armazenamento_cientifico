@@ -2,7 +2,13 @@ import pytest
 from pydantic import ValidationError
 
 from app.modules.projects.schemas import ProjectCreate
+from app.modules.reports.schemas import ReportExportQuery
 from app.modules.users.schemas import UserCreate
+
+
+def test_report_export_rejects_pdf_format():
+    with pytest.raises(ValidationError):
+        ReportExportQuery(format="pdf")
 
 
 def test_user_requires_valid_email():

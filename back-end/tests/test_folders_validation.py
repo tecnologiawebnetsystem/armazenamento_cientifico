@@ -243,7 +243,7 @@ async def test_folder_sync_failure_logs_stage_and_traceback(caplog: pytest.LogCa
         resolve_created_by=AsyncMock(return_value="user-1"),
         sync_project_folders=AsyncMock(side_effect=RuntimeError("repository unavailable")),
     )
-    user = {"id": "session-id", "user_id": "user-1", "role": "admin"}
+    user = {"id": "session-id", "user_id": "user-1", "role": "analista"}
 
     request = Request({"type": "http", "state": {}})
     with (

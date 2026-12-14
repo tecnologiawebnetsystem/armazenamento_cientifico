@@ -323,7 +323,7 @@ async def test_members_report_lists_explicit_project_members_and_filters(db):
     await db.flush()
     db.add_all(
         [
-            ProjectMember(project_id="id-P1", user_id="user-1", role="gerente", created_at=NOW),
+            ProjectMember(project_id="id-P1", user_id="user-1", role="responsavel", created_at=NOW),
             ProjectMember(project_id="id-P2", user_id="user-2", role="auditor", created_at=NOW),
         ]
     )
@@ -337,7 +337,7 @@ async def test_members_report_lists_explicit_project_members_and_filters(db):
         ("bruno.souza", "Alfa", "TI"),
     ]
     assert rows[0]["perfil"] == "Pesquisador"
-    assert rows[0]["papel"] == "gerente"
+    assert rows[0]["papel"] == "responsavel"
     assert [row["usuario"] for row in await repo.members("bruno", None, "unrelated", True)] == [
         "bruno.souza"
     ]
@@ -396,7 +396,7 @@ async def test_members_report_lists_directory_members_once_with_all_area_links(d
     await db.commit()
 
     report = await ReportService(ReportRepository(db)).members(
-        "Alberto", None, {"id": "unrelated", "role": "gerente"}
+        "Alberto", None, {"id": "unrelated", "role": "responsavel"}
     )
 
     assert report["total"] == 1
@@ -409,7 +409,7 @@ async def test_members_report_lists_directory_members_once_with_all_area_links(d
     ]
 
     key_report = await ReportService(ReportRepository(db)).members(
-        "alberto.funada", None, {"id": "unrelated", "role": "gerente"}
+        "alberto.funada", None, {"id": "unrelated", "role": "responsavel"}
     )
     assert key_report["total"] == 1
     assert key_report["membros"][0]["usuario"] == "alberto.funada"
@@ -425,7 +425,7 @@ async def test_members_report_scopes_rows_to_authorized_projects(db):
     await db.flush()
     db.add_all(
         [
-            ProjectMember(project_id="id-P1", user_id="user-1", role="gerente", created_at=NOW),
+            ProjectMember(project_id="id-P1", user_id="user-1", role="responsavel", created_at=NOW),
             ProjectMember(project_id="id-P2", user_id="user-2", role="auditor", created_at=NOW),
         ]
     )
@@ -446,7 +446,7 @@ async def test_service_builds_the_report_with_indicators(db):
     # has_capability() verifica permissions (formato DB) ou role capabilities.
     # Para que all_projects seja True, o usuário precisa ter 'projeto.visualizar'
     # em permissions (via CAPABILITY_PERMISSION_MAP) OU role com all_projects.
-    user = {"id": "x", "user_id": "x", "role": "admin", "permissions": ["projeto.visualizar"]}
+    user = {"id": "x", "user_id": "x", "role": "analista", "permissions": ["projeto.visualizar"]}
 
     report = await ReportService(ReportRepository(db)).projects(None, None, None, user)
 

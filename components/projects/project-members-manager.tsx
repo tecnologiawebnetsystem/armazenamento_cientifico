@@ -39,7 +39,6 @@ type MemberWithUser = ProjectMemberRecord
 
 const accessRoles = [
   { value: "admin", label: "Administrador" },
-  { value: "gerente", label: "Gerente" },
   { value: "responsavel", label: "Responsável" },
 ]
 
@@ -49,8 +48,6 @@ function profileName(role?: string | null, name?: string | null) {
     .toLowerCase()
   if (["admin", "administrador", "administrator"].includes(normalized))
     return "Administrador"
-  if (["gerente", "manager"].includes(normalized))
-    return name?.trim() ? `${name.trim()} · Gerente` : "Gerente / Responsável"
   if (["responsavel", "responsável"].includes(normalized)) return "Responsável"
   return name?.trim() || (role ? roleLabel(role) : "Perfil não informado")
 }

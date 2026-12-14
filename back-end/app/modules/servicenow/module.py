@@ -17,7 +17,7 @@ async def update_ritm_status_route(
     current_user: CurrentUser,
 ) -> RitmStatusUpdateResponse:
     role = current_user.get("role") if isinstance(current_user, dict) else None
-    if canonical_role(role) != "admin":
+    if canonical_role(role) != "analista":
         require_capability(current_user, "servicenow_update")
 
     request.state.audit_action = "servicenow_status_update"

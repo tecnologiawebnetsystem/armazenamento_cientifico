@@ -51,12 +51,17 @@ FULL_LOAD_ENVIRONMENTS = {"development", "test"}
 REFERENCE_ONLY_ENVIRONMENTS = {"staging", "production"}
 
 PROFILES = [
-    ("ADM", "administrador", "admin", "Acesso administrativo total à plataforma."),
-    ("AUD", "auditor", "auditor", "Consulta registros de auditoria."),
-    ("GER", "Responsável", "gerente", "Acesso às áreas de rede sob sua gestão ou supervisão."),
-    ("OPR", "operador", "operador", "Acessa exclusivamente as configurações autorizadas."),
-    ("PAT", "patrocinador", "patrocinador", "Acompanha áreas de rede e relatórios autorizados."),
-    ("SOL", "solicitante", "solicitante", "Acompanha solicitações autorizadas."),
+    ("ADM", "Administrador", "admin", "Gerencia módulos e parâmetros administrativos do sistema."),
+    (
+        "ANL",
+        "Analista",
+        "analista",
+        "Acesso às funcionalidades de análise, gerenciamento de áreas de rede, relatórios, auditoria e mapa de acessos.",
+    ),
+    ("SOL", "Solicitante", "solicitante", "Perfil sem permissões para as funcionalidades disponibilizadas no sistema."),
+    ("RES", "Responsável", "responsavel", "Consulta áreas de rede, relatórios e mapa de acessos."),
+    ("PAT", "Patrocinador", "patrocinador", "Acompanha áreas de rede, relatórios e mapa de acessos."),
+    ("AUD", "Auditor", "auditor", "Consulta registros de logs, auditoria e mapa de acessos."),
 ]
 
 MODULES = [
@@ -65,98 +70,97 @@ MODULES = [
     ("relatorios", "Relatórios", "/relatorios", "chart", 30),
     ("auditoria", "Logs e Auditoria", "/logs", "history", 50),
     ("pesquisas", "Mapa de Acessos", "/pesquisas", "search", 60),
-    ("configuracoes", "Configurações", "/configuracoes", "settings", 70),
+    ("configuracoes", "Administração", "/configuracoes", "settings", 70),
 ]
 
 PERMISSIONS = [
     (
-        "administracao.configurar",
+        "administracao.modulos",
         "configuracoes",
-        "Configurar administração",
-        "Gerenciar os catálogos administrativos",
+        "Gerenciar módulos",
+        "Gerenciar os módulos disponíveis na plataforma.",
     ),
     (
-        "auditoria.visualizar",
-        "auditoria",
-        "Visualizar auditoria",
-        "Consultar registros de auditoria",
+        "administracao.parametros",
+        "configuracoes",
+        "Gerenciar parâmetros do sistema",
+        "Gerenciar os parâmetros e configurações gerais do sistema.",
     ),
-    ("dashboard.visualizar", "dashboard", "Visualizar Dashboard", "Acessar o Dashboard"),
-    (
-        "pesquisa.visualizar",
-        "pesquisas",
-        "Visualizar mapa de acessos",
-        "Consultar o mapa de acessos",
-    ),
-    ("projeto.criar", "projetos", "Criar área de rede", "Cadastrar uma nova área de rede"),
-    ("projeto.editar", "projetos", "Editar área de rede", "Alterar dados de uma área de rede"),
-    ("projeto.excluir", "projetos", "Excluir área de rede", "Excluir uma área de rede"),
-    (
-        "projeto.status",
-        "projetos",
-        "Alterar status da área de rede",
-        "Alterar o status de uma área de rede",
-    ),
+    ("dashboard.visualizar", "dashboard", "Visualizar Dashboard", "Acessar o Dashboard."),
     (
         "projeto.visualizar",
         "projetos",
         "Visualizar área de rede",
-        "Consultar áreas de rede autorizadas",
+        "Consultar áreas de rede autorizadas.",
     ),
+    ("projeto.criar", "projetos", "Criar área de rede", "Cadastrar uma nova área de rede."),
+    ("projeto.editar", "projetos", "Editar área de rede", "Alterar dados de uma área de rede."),
+    ("projeto.excluir", "projetos", "Excluir área de rede", "Excluir uma área de rede."),
     (
-        "relatorio.exportar",
-        "relatorios",
-        "Exportar relatórios",
-        "Exportar relatórios nos formatos habilitados",
+        "projeto.status",
+        "projetos",
+        "Alterar status da área de rede",
+        "Alterar o status de uma área de rede.",
     ),
     (
         "relatorio.visualizar",
         "relatorios",
         "Visualizar relatórios",
-        "Consultar relatórios autorizados",
+        "Consultar relatórios autorizados.",
+    ),
+    (
+        "relatorio.exportar",
+        "relatorios",
+        "Exportar relatórios",
+        "Exportar relatórios nos formatos habilitados.",
+    ),
+    (
+        "auditoria.visualizar",
+        "auditoria",
+        "Logs e Auditoria",
+        "Consultar registros de logs e auditoria.",
+    ),
+    (
+        "pesquisa.visualizar",
+        "pesquisas",
+        "Visualizar mapa de acessos",
+        "Consultar o mapa de acessos.",
     ),
 ]
 
+_CONSULTATION_PERMISSIONS = {
+    "dashboard.visualizar",
+    "pesquisa.visualizar",
+    "projeto.visualizar",
+    "relatorio.exportar",
+    "relatorio.visualizar",
+}
+
 # Módulos que cada perfil enxerga; os demais ficam com can_view = False.
 PROFILE_MODULES = {
-    "ADM": {"auditoria", "dashboard", "pesquisas", "projetos", "relatorios"},
-    "AUD": {"auditoria"},
-    "GER": {"dashboard", "pesquisas", "projetos", "relatorios"},
-    "OPR": {"configuracoes"},
-    "PAT": {"dashboard", "pesquisas", "projetos", "relatorios"},
+    "ADM": {"configuracoes"},
+    "ANL": {"auditoria", "dashboard", "pesquisas", "projetos", "relatorios"},
     "SOL": set(),
+    "RES": {"dashboard", "pesquisas", "projetos", "relatorios"},
+    "PAT": {"dashboard", "pesquisas", "projetos", "relatorios"},
+    "AUD": {"auditoria", "pesquisas"},
 }
 
 # Permissões concedidas a cada perfil; as demais ficam com allowed = False.
 PROFILE_PERMISSIONS = {
-    "ADM": {
+    "ADM": {"administracao.modulos", "administracao.parametros"},
+    "ANL": _CONSULTATION_PERMISSIONS
+    | {
         "auditoria.visualizar",
-        "dashboard.visualizar",
-        "pesquisa.visualizar",
         "projeto.criar",
         "projeto.editar",
         "projeto.excluir",
         "projeto.status",
-        "projeto.visualizar",
-        "relatorio.exportar",
-        "relatorio.visualizar",
-    },
-    "AUD": {"auditoria.visualizar"},
-    "GER": {
-        "dashboard.visualizar",
-        "pesquisa.visualizar",
-        "projeto.visualizar",
-        "relatorio.exportar",
-        "relatorio.visualizar",
-    },
-    "OPR": {"administracao.configurar"},
-    "PAT": {
-        "dashboard.visualizar",
-        "pesquisa.visualizar",
-        "projeto.visualizar",
-        "relatorio.visualizar",
     },
     "SOL": set(),
+    "RES": set(_CONSULTATION_PERMISSIONS),
+    "PAT": set(_CONSULTATION_PERMISSIONS),
+    "AUD": {"auditoria.visualizar", "pesquisa.visualizar"},
 }
 
 MENUS = [
@@ -165,16 +169,17 @@ MENUS = [
     ("menu-relatorios", "relatorios", "Relatórios", "/relatorios", "chart", 30),
     ("menu-auditoria", "auditoria", "Logs e Auditoria", "/logs", "history", 50),
     ("menu-pesquisas", "pesquisas", "Mapa de Acessos", "/pesquisas", "search", 60),
-    ("menu-configuracoes", "configuracoes", "Configurações", "/configuracoes", "settings", 70),
+    ("menu-configuracoes", "configuracoes", "Administração", "/configuracoes", "settings", 70),
 ]
 
 MENU_PERMISSIONS = [
-    ("menu-auditoria", "auditoria.visualizar"),
-    ("menu-configuracoes", "administracao.configurar"),
+    ("menu-configuracoes", "administracao.modulos"),
+    ("menu-configuracoes", "administracao.parametros"),
     ("menu-dashboard", "dashboard.visualizar"),
-    ("menu-pesquisas", "pesquisa.visualizar"),
     ("menu-projetos", "projeto.visualizar"),
     ("menu-relatorios", "relatorio.visualizar"),
+    ("menu-auditoria", "auditoria.visualizar"),
+    ("menu-pesquisas", "pesquisa.visualizar"),
 ]
 
 DASHBOARD_CARDS = [
@@ -182,11 +187,11 @@ DASHBOARD_CARDS = [
         "dashboard-projetos",
         "projetos",
         "projetos",
-        "Projetos",
-        "Projetos disponíveis no seu escopo.",
+        "Áreas de Rede",
+        "Áreas de rede disponíveis no seu escopo.",
         "total_projetos",
         "/projetos",
-        "ADM,GER,AUD,PAT",
+        "ANL,RES,PAT",
         10,
     ),
     (
@@ -197,7 +202,7 @@ DASHBOARD_CARDS = [
         "Itens que precisam de atenção.",
         "pendencias",
         "/relatorios",
-        "ADM,GER,PAT",
+        "ANL,RES,PAT",
         20,
     ),
     (
@@ -208,7 +213,7 @@ DASHBOARD_CARDS = [
         "Eventos recentes para acompanhamento.",
         "eventos_auditoria",
         "/logs",
-        "ADM,AUD",
+        "ANL",
         30,
     ),
 ]
@@ -272,13 +277,13 @@ REPORT_FIELDS = [
         "acessos-projeto-codigo",
         "acessos",
         "projetoCodigo",
-        "Código do área de rede",
+        "Código da área de rede",
         "projectCode",
         100,
     ),
-    ("acessos-tipo", "acessos", "resourceType", "Tipo de recurso", "resourceType", 100),
+    ("acessos-tipo", "acessos", "resourceType", "Tipo de recurso", "resourceType", 105),
     ("acessos-atualizacao", "acessos", "lastViewedAt", "Último acesso", "lastViewedAt", 110),
-    ("acessos-pasta", "acessos", "pasta", "Pasta", "folderName", 110),
+    ("acessos-pasta", "acessos", "pasta", "Pasta", "folderName", 115),
     ("acessos-caminho-pasta", "acessos", "caminhoPasta", "Caminho da pasta", "folderPath", 120),
     ("acessos-grupo", "acessos", "grupo", "Grupo de acesso", "groupName", 130),
     ("acessos-grupo-id", "acessos", "grupoId", "ID do grupo", "groupId", 135),
@@ -317,10 +322,10 @@ REPORT_FIELDS = [
 
 # (id técnico, user_id, profile_id): os ids são os do banco de DSV (não são um hash reproduzível do user_id).
 USERS = [
-    ("00d6e9c2068263fc359f60e88bedc875", "GBTF", "ADM"),
-    ("c160beaab7af277a659ae74c0dc5d31b", "GCTL", "ADM"),
-    ("1e9fcfa43f8f3fae305c85633f8f0b0f", "GFZ3", "ADM"),
-    ("8256d1545f02148a93fad44a0c79646d", "Y1R9", "GER"),
+    ("00d6e9c2068263fc359f60e88bedc875", "GBTF", "ANL"),
+    ("c160beaab7af277a659ae74c0dc5d31b", "GCTL", "ANL"),
+    ("1e9fcfa43f8f3fae305c85633f8f0b0f", "GFZ3", "ANL"),
+    ("8256d1545f02148a93fad44a0c79646d", "Y1R9", "RES"),
 ]
 
 # Dados fictícios, só com --sample-projects: (nome, código, área, descrição, status).

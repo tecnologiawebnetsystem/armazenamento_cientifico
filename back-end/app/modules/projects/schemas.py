@@ -8,7 +8,7 @@ ProjectStatus = Literal["ativo", "em_implantacao", "pausado", "encerrado"]
 
 PrincipalType = Literal["group", "role"]
 AccessLevel = Literal["leitura", "escrita", "administrador"]
-ProjectMemberAccessRole = Literal["admin", "administrador", "gerente", "responsavel"]
+ProjectMemberAccessRole = Literal["admin", "administrador", "responsavel"]
 
 
 class AccessGroupCreate(BaseModel):

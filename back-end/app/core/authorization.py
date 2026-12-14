@@ -3,27 +3,33 @@ from typing import Any, Final
 
 from fastapi import HTTPException
 
-OFFICIAL_ROLES: Final = {"admin", "gerente", "patrocinador", "auditor", "solicitante", "operador"}
+# Perfis (profiles.id → profiles.role), alinhados ao CAV4 e a V00.00.02__INSERT_REFERENCE_DATA.sql:
+# ADM → admin, ANL → analista, RES → responsavel, PAT → patrocinador, AUD → auditor, SOL → solicitante.
+OFFICIAL_ROLES: Final = {"admin", "analista", "responsavel", "patrocinador", "auditor", "solicitante"}
 LEGACY_ROLE_MAP: Final = {
     "administrador": "admin",
-    "manager": "gerente",
-    "viewer": "auditor",
-    "sponsor": "patrocinador",
-    "requester": "solicitante",
+    "adm": "admin",
+    "anl": "analista",
+    "analyst": "analista",
+    "res": "responsavel",
+    "responsável": "responsavel",
+    "pat": "patrocinador",
+    "aud": "auditor",
     "sol": "solicitante",
-    "opr": "operador",
-    "operator": "operador",
 }
 
+# Capacidades que não dependem de permissão no banco (escopo de visualização).
 ROLE_CAPABILITIES: Final[dict[str, frozenset[str]]] = {
-    "admin": frozenset({"read", "create", "update", "delete", "manage_users", "manage_members", "approve_access", "revoke_access", "audit", "reports", "access_map", "all_projects", "all_folders"}),
-    "gerente": frozenset({"read", "update", "delete", "approve_access", "revoke_access", "audit", "reports", "access_map", "all_projects", "all_folders", "project_scope", "folder_scope"}),
-    "patrocinador": frozenset({"read", "project_scope", "all_projects"}),
-    "auditor": frozenset({"read", "audit"}),
-    "solicitante": frozenset({"read", "project_scope", "folder_scope"}),
-    "operador": frozenset({"read", "configure"}),
-} 
+    "admin": frozenset(),
+    "analista": frozenset({"manage_members", "approve_access", "revoke_access", "all_projects", "all_folders"}),
+    "responsavel": frozenset({"approve_access", "revoke_access", "all_projects", "all_folders", "project_scope", "folder_scope"}),
+    "patrocinador": frozenset({"project_scope", "all_projects"}),
+    "auditor": frozenset(),
+    "solicitante": frozenset({"project_scope", "folder_scope"}),
+}
 
+# Perfis que enxergam todas as áreas de rede, independentemente de vínculo como gestor/membro.
+GLOBAL_PROJECT_VIEW_ROLES: Final = frozenset({"analista", "patrocinador", "auditor", "responsavel"})
 
 CAPABILITY_PERMISSION_MAP: Final[dict[str, str]] = {
     "read": "projeto.visualizar",
@@ -33,7 +39,8 @@ CAPABILITY_PERMISSION_MAP: Final[dict[str, str]] = {
     "reports": "relatorio.exportar",
     "audit": "auditoria.visualizar",
     "access_map": "pesquisa.visualizar",
-    "configure": "administracao.configurar",
+    "configure_modules": "administracao.modulos",
+    "configure_parameters": "administracao.parametros",
     "servicenow_update": "integracao-servicenow",
     "delete": "projeto.excluir",
 }
@@ -66,7 +73,7 @@ def require_capability(user: Any, capability: str) -> Any:
 #     A ordem evita que a ordem dos claims do provedor altere a autorização.
 #     Papéis desconhecidos não recebem acesso por fallback.
 #     """
-#     priority = ("admin", "gerente", "patrocinador", "auditor", "operador", "solicitante")
+#     priority = ("admin", "analista", "responsavel", "patrocinador", "auditor", "solicitante")
 #     canonical = {canonical_role(role) for role in (roles or [])}
 #     return next((role for role in priority if role in canonical), None)
 
@@ -130,7 +137,7 @@ def ensure_role(user: Any, *allowed_roles: str) -> Any:
 #     return user
 
 
-def is_operator_user(user: Any) -> bool:
+def is_administrator_user(user: Any) -> bool:
     if isinstance(user, Mapping):
         profile_id = user.get("profile_id") or user.get("perfilId")
         profile_name = user.get("profile_name") or user.get("perfilNome")
@@ -141,20 +148,20 @@ def is_operator_user(user: Any) -> bool:
         role = getattr(user, "role", None)
 
     if profile_id:
-        return str(profile_id).strip().upper() == "OPR"
-    return canonical_role(profile_name or role) == "operador"
+        return str(profile_id).strip().upper() == "ADM"
+    return canonical_role(role or profile_name) == "admin"
 
 
-def require_operator(user: Any) -> Any:
-    if not is_operator_user(user):
-        raise HTTPException(status_code=403, detail="Apenas operadores podem alterar Configurações.")
+def require_administrator(user: Any) -> Any:
+    if not is_administrator_user(user):
+        raise HTTPException(status_code=403, detail="Apenas administradores podem alterar a Administração.")
     return user
 
 
 # TODO(verificar com a equipe de devs): sem referências no repositório (varredura de 2026-10-14);
 # comentado em vez de excluído. Excluir depois da confirmação da equipe.
 # def require_manage(user: Any) -> Any:
-#     return ensure_role(user, "admin", "gerente")
+#     return ensure_role(user, "analista", "responsavel")
 #
 #
 # def require_admin(user: Any) -> Any:

@@ -4,9 +4,10 @@ import useSWR from "swr"
 import { ExecutiveDashboard } from "@/components/dashboard/executive-dashboard"
 import { PageError, PageLoading } from "@/components/ui/page-state"
 import { useSession } from "@/hooks/use-session"
+import { normalizeRole } from "@/hooks/use-permissions"
 import { PageHeader, PageLayout } from "@/components/shared/page-layout"
 import { getDashboardSummary, getInconsistencyReport } from "@/lib/api-client"
-import type { DashboardSummary } from "@/lib/types"
+import type { DashboardSummary, Role } from "@/lib/types"
 
 const fetcher = () => getDashboardSummary()
 
@@ -27,5 +28,5 @@ export function DashboardPageContent() {
     return <PageLayout><PageHeader title="Dashboard" description="Visão executiva das áreas de rede e acessos autorizados." /><PageError title="Não foi possível consultar o dashboard" message="Verifique a sessão e a disponibilidade da API." /></PageLayout>
   }
 
-  return <ExecutiveDashboard role={user?.role ?? "auditor"} projects={data.projects} totalMembros={data.totalMembros} totalMapas={data.totalMapas} inconsistencias={inconsistencyData?.total ?? 0} activity={data.activity} consultedAt={data.consultedAt} />
+  return <ExecutiveDashboard role={normalizeRole(user?.role) as Role} canCreateProject={Boolean(user?.permissions?.includes("projeto.criar"))} projects={data.projects} totalMembros={data.totalMembros} totalMapas={data.totalMapas} inconsistencias={inconsistencyData?.total ?? 0} activity={data.activity} consultedAt={data.consultedAt} />
 }

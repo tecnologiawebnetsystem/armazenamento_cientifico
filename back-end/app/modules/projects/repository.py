@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from sqlalchemy import String, delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.authorization import GLOBAL_PROJECT_VIEW_ROLES, canonical_role
 from app.db.base import Base
 from app.modules.catalogs.models import ResponsibleArea
 from app.modules.folders.models import Folder
@@ -29,7 +30,7 @@ class ProjectRepository:
 
     async def list_visible(self, user_id: str, role: str) -> list[Project]:
         statement = select(Project).order_by(Project.updated_at.desc())
-        if role not in {"admin", "patrocinador", "auditor"}:
+        if canonical_role(role) not in GLOBAL_PROJECT_VIEW_ROLES:
             statement = statement.where(
                 (Project.managers_ids.cast(String).like(f"%{user_id}%"))
                 | exists().where(
@@ -164,7 +165,7 @@ class ProjectRepository:
         return counts
 
     async def can_view(self, project_id: str, user_id: str, role: str) -> bool:
-        if role in {"admin", "patrocinador", "auditor"}:
+        if canonical_role(role) in GLOBAL_PROJECT_VIEW_ROLES:
             return True
         project = await self.find_by_id(project_id)
         if not project:

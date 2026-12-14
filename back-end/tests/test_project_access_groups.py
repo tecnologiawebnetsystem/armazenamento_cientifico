@@ -109,9 +109,9 @@ async def client() -> AsyncIterator[tuple[httpx.AsyncClient, dict[str, object], 
     factory = async_sessionmaker(engine, expire_on_commit=False)
     project_ids = {"a": str(uuid4()), "b": str(uuid4())}
     user: dict[str, object] = {
-        "id": "admin-1",
-        "user_id": "admin-1",
-        "role": "admin",
+        "id": "analyst-1",
+        "user_id": "analyst-1",
+        "role": "analista",
         "permissions": ["pesquisa.visualizar", "projeto.editar", "projeto.excluir"],
     }
 
@@ -147,11 +147,11 @@ async def client() -> AsyncIterator[tuple[httpx.AsyncClient, dict[str, object], 
                         created_at=now,
                         updated_at=now,
                     ),
-                    Profile(id="GER", name="Responsável", role="gerente", created_at=now),
+                    Profile(id="RES", name="Responsável", role="responsavel", created_at=now),
                     User(
                         id="member-1",
                         user_id="ana.silva",
-                        profile_id="GER",
+                        profile_id="RES",
                         created_at=now,
                     ),
                 ]
@@ -175,7 +175,7 @@ async def client() -> AsyncIterator[tuple[httpx.AsyncClient, dict[str, object], 
             )
             await session.execute(delete(Project).where(Project.id.in_(project_ids.values())))
             await session.execute(delete(User).where(User.id == "member-1"))
-            await session.execute(delete(Profile).where(Profile.id == "GER"))
+            await session.execute(delete(Profile).where(Profile.id == "RES"))
             await session.commit()
         await engine.dispose()
 
@@ -187,7 +187,7 @@ async def test_project_delete_removes_project_scoped_records_without_affecting_o
 
     member = await http.post(
         f"/api/projects/{project_a}/members",
-        json={"userId": "member-1", "papel": "gerente"},
+        json={"userId": "member-1", "papel": "responsavel"},
     )
     access_group = await http.post(
         f"/api/projects/{project_a}/access-groups",
@@ -362,20 +362,20 @@ async def test_project_member_search_and_crud(client):
         {
             "id": "member-1",
             "userId": "ana.silva",
-            "perfilId": "GER",
+            "perfilId": "RES",
             "perfilNome": "Responsável",
-            "perfilRole": "gerente",
+            "perfilRole": "responsavel",
         }
     ]
 
     created = await http.post(
         f"/api/projects/{project_id}/members",
-        json={"userId": "member-1", "papel": "gerente"},
+        json={"userId": "member-1", "papel": "responsavel"},
     )
     assert created.status_code == 201
     assert created.json()["user"]["userId"] == "ana.silva"
-    assert created.json()["user"]["perfilRole"] == "gerente"
-    assert created.json()["papel"] == "gerente"
+    assert created.json()["user"]["perfilRole"] == "responsavel"
+    assert created.json()["papel"] == "responsavel"
 
     duplicate = await http.post(
         f"/api/projects/{project_id}/members",
@@ -391,7 +391,7 @@ async def test_project_member_search_and_crud(client):
     )
     assert updated.status_code == 200
     assert updated.json()["papel"] == "admin"
-    assert updated.json()["user"]["perfilRole"] == "gerente"
+    assert updated.json()["user"]["perfilRole"] == "responsavel"
 
     removed = await http.delete(f"/api/projects/{project_id}/members/member-1")
     assert removed.status_code == 204

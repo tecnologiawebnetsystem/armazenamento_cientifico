@@ -23,10 +23,10 @@ from app.modules.catalogs.models import (
 from app.modules.projects.models import Project, ProjectMember
 from app.modules.users.models import Profile, User
 
-# Contagens medidas no banco de DSV (2026-10-09): o seed deve reproduzi-las.
+# Contagens de V00.00.02__INSERT_REFERENCE_DATA.sql (deploy de banco): o seed deve reproduzi-las.
 EXPECTED_REFERENCE_COUNTS = {
-    Profile: 6, Module: 6, Permission: 11, ProfileModule: 36, ProfilePermission: 66, MenuItem: 6,
-    MenuPermission: 6, DashboardCard: 3, ProjectStatus: 4, ResponsibleArea: 6, ReportType: 3, ReportField: 40, User: 4,
+    Profile: 6, Module: 6, Permission: 12, ProfileModule: 36, ProfilePermission: 72, MenuItem: 6,
+    MenuPermission: 7, DashboardCard: 3, ProjectStatus: 4, ResponsibleArea: 6, ReportType: 3, ReportField: 40, User: 4,
 }
 
 
@@ -83,12 +83,18 @@ async def test_seed_matches_profile_rules_of_the_database(engine):
         allowed = {
             profile: sorted((await session.scalars(select(ProfilePermission.permission_id).where(
                 ProfilePermission.profile_id == profile, ProfilePermission.allowed.is_(True)))).all())
-            for profile in ("ADM", "AUD", "GER", "OPR", "PAT", "SOL")
+            for profile in ("ADM", "ANL", "AUD", "PAT", "RES", "SOL")
         }
-    assert len(allowed["ADM"]) == 10 and "administracao.configurar" not in allowed["ADM"]
-    assert allowed["AUD"] == ["auditoria.visualizar"]
-    assert allowed["OPR"] == ["administracao.configurar"]
-    assert len(allowed["GER"]) == 5 and len(allowed["PAT"]) == 4 and allowed["SOL"] == []
+    consultation = [
+        "dashboard.visualizar", "pesquisa.visualizar", "projeto.visualizar", "relatorio.exportar", "relatorio.visualizar",
+    ]
+    assert allowed["ADM"] == ["administracao.modulos", "administracao.parametros"]
+    assert allowed["ANL"] == sorted([
+        *consultation, "auditoria.visualizar", "projeto.criar", "projeto.editar", "projeto.excluir", "projeto.status",
+    ])
+    assert allowed["RES"] == consultation and allowed["PAT"] == consultation
+    assert allowed["AUD"] == ["auditoria.visualizar", "pesquisa.visualizar"]
+    assert allowed["SOL"] == []
 
 
 async def test_sample_projects_are_optional_and_not_duplicated(engine):

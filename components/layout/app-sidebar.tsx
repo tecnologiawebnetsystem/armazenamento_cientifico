@@ -27,10 +27,14 @@ import type { NavGroup, NavItem } from "@/lib/nav-config"
 
 import type { PlatformMenu } from "@/lib/types"
 
+const MODULES_PERMISSION = "administracao.modulos"
+const PARAMETERS_PERMISSION = "administracao.parametros"
+
 const configurationGroups = [
   {
     label: "Estrutura do sistema",
     description: "Defina a base da navegação e dos módulos.",
+    permission: MODULES_PERMISSION,
     items: [
       { label: "Módulos do sistema", key: "modules" },
       { label: "Menus do sistema", key: "menus" },
@@ -39,6 +43,7 @@ const configurationGroups = [
   {
     label: "Acesso e segurança",
     description: "Organize perfis, permissões e vínculos de acesso.",
+    permission: MODULES_PERMISSION,
     items: [
       { label: "Perfis de acesso", key: "profiles" },
       { label: "Permissões disponíveis", key: "permissions" },
@@ -50,6 +55,7 @@ const configurationGroups = [
   {
     label: "Operação",
     description: "Configure os cadastros usados no dia a dia.",
+    permission: PARAMETERS_PERMISSION,
     items: [
       { label: "Status dos projetos", key: "project_statuses" },
       { label: "Áreas responsáveis", key: "responsible_areas" },
@@ -58,6 +64,7 @@ const configurationGroups = [
   {
     label: "Relatórios e dashboard",
     description: "Defina as informações exibidas nas análises.",
+    permission: PARAMETERS_PERMISSION,
     items: [
       { label: "Tipos de relatório", key: "report_types" },
       { label: "Campos dos relatórios", key: "report_fields" },
@@ -109,11 +116,12 @@ export function AppSidebar() {
   const searchParams = useSearchParams()
   const { menus, permissions, role } = usePermissions()
   const activeResource = searchParams.get("tabela")
+  const allowedConfigurationGroups = configurationGroups.filter((group) => permissions.includes(group.permission))
   const initialGroup = configurationGroups.find((group) => group.items.some((item) => item.key === activeResource))?.label ?? configurationGroups[0].label
   const [expandedGroups, setExpandedGroups] = useState<string[]>([initialGroup])
   const homeHref = menus[0]?.rota ?? "/forbidden"
   const groups = buildNavGroups(menus)
-  const hasServiceNowPermission = role === "admin" || permissions.includes("integracao-servicenow")
+  const hasServiceNowPermission = role === "analista" || permissions.includes("integracao-servicenow")
   const hasServiceNowMenu = groups.some((group) => group.items.some((item) => item.url === "/integracoes/servicenow"))
   if (hasServiceNowPermission && !hasServiceNowMenu) {
     const systemGroup = groups.find((navGroup) => navGroup.label === "Sistema")
@@ -160,7 +168,7 @@ export function AppSidebar() {
                       </SidebarMenuButton>
                       {item.url === "/configuracoes" && isActive ? (
                         <SidebarMenuSub className="ml-3 border-sidebar-border/40 pl-3 group-data-[collapsible=icon]:hidden">
-                          {configurationGroups.map((configGroup) => {
+                          {allowedConfigurationGroups.map((configGroup) => {
                             const isExpanded = expandedGroups.includes(configGroup.label)
                             const containsActiveItem = configGroup.items.some((configItem) => configItem.key === activeResource)
                             return (

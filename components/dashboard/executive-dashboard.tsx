@@ -6,6 +6,7 @@ import type { ActivityLog, Project, Role } from "@/lib/types"
 
 interface Props {
   role: Role
+  canCreateProject: boolean
   projects: Project[]
   totalMembros: number
   totalMapas: number
@@ -15,11 +16,11 @@ interface Props {
 }
 
 const profileView: Record<Role, { label: string; description: string; focus: string }> = {
-  admin: { label: "Governança da plataforma", description: "Visão essencial do ambiente e do portfólio sob administração.", focus: "Dashboard" },
-  gerente: { label: "Operação dos projetos", description: "Acompanhe os projetos e acessos que precisam da sua atenção.", focus: "Acompanhamento" },
+  admin: { label: "Administração da plataforma", description: "Gerencie os módulos e os parâmetros do sistema.", focus: "Administração" },
+  analista: { label: "Gestão das áreas de rede", description: "Visão essencial do ambiente e do portfólio sob sua análise.", focus: "Dashboard" },
+  responsavel: { label: "Operação dos projetos", description: "Acompanhe os projetos e acessos que precisam da sua atenção.", focus: "Acompanhamento" },
   patrocinador: { label: "Acompanhamento executivo", description: "Consulte o andamento e o alcance dos projetos patrocinados.", focus: "Visão executiva" },
   auditor: { label: "Conformidade e rastreabilidade", description: "Consulte o escopo auditável e os mapas de acesso registrados.", focus: "Conformidade" },
-  operador: { label: "Configurações da plataforma", description: "Acesse as configurações e os recursos administrativos do ambiente.", focus: "Administração" },
   solicitante: { label: "Acesso ao repositório", description: "Consulte as informações disponíveis para o seu escopo.", focus: "Consulta" },
 }
 
@@ -81,7 +82,7 @@ function activityContext(item: ActivityLog) {
   return `${context} · ${formatActivityDate(item.criadoEm)}`
 }
 
-export function ExecutiveDashboard({ role, projects, totalMembros, totalMapas, inconsistencias, activity, consultedAt }: Props) {
+export function ExecutiveDashboard({ role, canCreateProject, projects, totalMembros, totalMapas, inconsistencias, activity, consultedAt }: Props) {
   const view = profileView[role] ?? profileView.solicitante
   const activeProjects = projects.filter((project) => project.status === "ativo").length
   const attention = projects.filter((project) => project.status === "pausado").length
@@ -112,7 +113,7 @@ export function ExecutiveDashboard({ role, projects, totalMembros, totalMapas, i
       <section aria-label="Ações rápidas" className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card/70 p-3">
         <span className="mr-1 text-xs font-semibold text-muted-foreground">Comece por aqui</span>
         <Link href="/projetos" className="sigac-focus-ring inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/5"><FolderKanbanIcon className="size-4 text-primary" />Consultar área de rede</Link>
-        {role === "admin" ? <Link href="/projetos/novo" className="sigac-focus-ring inline-flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/8 px-3 py-2 text-xs font-medium text-primary transition-colors hover:bg-primary/15"><PlusIcon className="size-4" />Criar área de rede</Link> : null}
+        {canCreateProject ? <Link href="/projetos/novo" className="sigac-focus-ring inline-flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/8 px-3 py-2 text-xs font-medium text-primary transition-colors hover:bg-primary/15"><PlusIcon className="size-4" />Criar área de rede</Link> : null}
       </section>
 
       <section aria-label="Indicadores essenciais" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

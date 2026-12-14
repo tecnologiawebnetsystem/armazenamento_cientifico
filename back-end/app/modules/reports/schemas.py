@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
 
 
@@ -15,7 +17,8 @@ class ReportFilters(BaseModel):
 
 
 class ReportExportQuery(ReportFilters):
-    format: str = "csv"
+    # PDF é gerado no navegador; o backend exporta apenas formatos tabulares em texto.
+    format: Literal["csv", "txt"] = "csv"
     fields: str = ""
 
 
