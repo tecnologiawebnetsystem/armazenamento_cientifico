@@ -35,6 +35,7 @@ export interface ServiceNowAuditEntry {
   status: "Concluído" | "Pendente" | "Falha"
   actor: string
   groupId?: string
+  correlationId?: string
 }
 
 export interface ServiceNowRitm {
@@ -48,9 +49,16 @@ export interface ServiceNowRitm {
     path: string
     description: string
     responsibleArea: string
+    attributes?: Array<{ label: string; value: string }>
   }
   responsibles: ServiceNowResponsible[]
   accessGroups: ServiceNowAccessGroup[]
+  queryInfo?: {
+    source: string
+    queriedAt: string
+    durationMs?: number
+    correlationId?: string
+  }
   isDemo?: boolean
 }
 
@@ -61,6 +69,8 @@ export interface ServiceNowQueryLog {
   status: "Sucesso" | "Não encontrado" | "Falha de integração"
   duration: string
   actor: string
+  message?: string
+  correlationId?: string
 }
 
 export interface ServiceNowAccessOperationRequest {
@@ -92,9 +102,38 @@ export interface ServiceNowTicketUpdateResult {
 /** Contrato que o futuro cliente HTTP deverá implementar, sem acoplar a UI ao transporte. */
 export interface ServiceNowGateway {
   findRitm(ritmNumber: string): Promise<ServiceNowRitm | null>
+  listPendingRitms(): Promise<ServiceNowRitm[]>
   listQueryLogs(): Promise<ServiceNowQueryLog[]>
+  listAuditEvents(): Promise<ServiceNowAuditEntry[]>
   processAccessOperation(input: ServiceNowAccessOperationRequest): Promise<ServiceNowAccessOperationResult>
   updateRitmStatus(input: ServiceNowTicketUpdateRequest): Promise<ServiceNowTicketUpdateResult>
+}
+
+const validRequestStatuses = new Set<ServiceNowRequestStatus>(["Aberto", "Em processamento", "Concluído", "Falha"])
+const validPermissions = new Set<ServiceNowAccessGroup["permission"]>(["Leitura", "Leitura e gravação"])
+
+export function validateServiceNowRitmPayload(payload: unknown): { data: ServiceNowRitm | null; issues: string[] } {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { data: null, issues: ["A resposta do ServiceNow não é um objeto válido."] }
+  }
+
+  const request = payload as Partial<ServiceNowRitm>
+  const issues: string[] = []
+  if (typeof request.ritmNumber !== "string" || !/^RITM\d{5,}$/i.test(request.ritmNumber)) issues.push("Número do RITM ausente ou inválido.")
+  if (typeof request.requestNumber !== "string" || !request.requestNumber.trim()) issues.push("Número da solicitação ausente.")
+  if (typeof request.requestedBy !== "string" || !request.requestedBy.trim()) issues.push("Solicitante ausente.")
+  if (typeof request.requestedAt !== "string" || Number.isNaN(Date.parse(request.requestedAt))) issues.push("Data da solicitação ausente ou inválida.")
+  if (!validRequestStatuses.has(request.status as ServiceNowRequestStatus)) issues.push("Status do RITM não reconhecido.")
+  if (!request.networkArea || typeof request.networkArea !== "object") {
+    issues.push("Dados da área de rede ausentes.")
+  } else {
+    if (typeof request.networkArea.name !== "string" || !request.networkArea.name.trim()) issues.push("Nome da área de rede ausente.")
+    if (typeof request.networkArea.path !== "string" || !request.networkArea.path.trim()) issues.push("Caminho da área de rede ausente.")
+  }
+  if (!Array.isArray(request.responsibles) || request.responsibles.some((person) => !person || typeof person.name !== "string" || typeof person.email !== "string" || typeof person.role !== "string")) issues.push("A lista de responsáveis possui formato inválido.")
+  if (!Array.isArray(request.accessGroups) || request.accessGroups.some((group) => !group || typeof group.id !== "string" || !group.id || typeof group.name !== "string" || !group.name.trim() || !validPermissions.has(group.permission) || !["concessao", "revogacao"].includes(group.operation) || !Number.isInteger(group.members) || group.members < 0)) issues.push("A lista de grupos ou seus atributos possui formato inválido.")
+
+  return { data: issues.length === 0 ? request as ServiceNowRitm : null, issues }
 }
 
 const demoRequests: ServiceNowRitm[] = [
@@ -208,8 +247,14 @@ export const demoServiceNowGateway: ServiceNowGateway = {
     const normalizedNumber = ritmNumber.trim().toUpperCase()
     return demoRequests.find((request) => request.ritmNumber === normalizedNumber) ?? null
   },
+  async listPendingRitms() {
+    return demoPendingRitms
+  },
   async listQueryLogs() {
     return demoQueryLogs
+  },
+  async listAuditEvents() {
+    return []
   },
   async processAccessOperation(input) {
     return {

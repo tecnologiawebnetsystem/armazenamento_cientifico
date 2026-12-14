@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useRef, useState, type FormEvent } from "react"
+import useSWR from "swr"
 import { ActivityIcon, ArrowRightIcon, CheckCircle2Icon, Clock3Icon, FolderKeyIcon, HistoryIcon, SearchIcon, ShieldCheckIcon, TriangleAlertIcon, UsersRoundIcon } from "lucide-react"
 import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -18,8 +19,7 @@ import { PendingRitmsTable } from "@/components/servicenow/pending-ritms-table"
 import { RitmAuditTimeline } from "@/components/servicenow/ritm-audit-timeline"
 import { RitmValidationChecklist, type RitmValidationCheck } from "@/components/servicenow/ritm-validation-checklist"
 import { RitmWorkflow, type WorkflowStep } from "@/components/servicenow/ritm-workflow"
-import { updateServiceNowRitmStatus } from "@/lib/api-client"
-import { demoPendingRitms, demoServiceNowGateway, type ServiceNowAuditEntry, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm } from "@/lib/servicenow"
+import { demoPendingRitms, demoServiceNowGateway, type ServiceNowAuditEntry, type ServiceNowGateway, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm, validateServiceNowRitmPayload } from "@/lib/servicenow"
 
 const statusVariant = (status: ServiceNowRitm["status"]) => status === "Concluído" ? "secondary" as const : status === "Falha" ? "destructive" as const : "outline" as const
 
@@ -27,13 +27,14 @@ function formatTimestamp(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
 }
 
-export function ServiceNowPage() {
+export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: ServiceNowGateway } = {}) {
   const [ritmNumber, setRitmNumber] = useState("")
   const [activeRitm, setActiveRitm] = useState<ServiceNowRitm | null>(null)
   const [isSearching, setIsSearching] = useState(false)
   const [queryMessage, setQueryMessage] = useState("")
   const [activeTab, setActiveTab] = useState("consulta")
   const [queryLogs, setQueryLogs] = useState<ServiceNowQueryLog[]>([])
+  const [persistedAuditEvents, setPersistedAuditEvents] = useState<ServiceNowAuditEntry[]>([])
   const [isLoadingLogs, setIsLoadingLogs] = useState(false)
   const [historyLoaded, setHistoryLoaded] = useState(false)
   const [historyError, setHistoryError] = useState("")
@@ -78,7 +79,15 @@ export function ServiceNowPage() {
     return matchesRitm && matchesStatus
   }), [queryLogs, historyRitmFilter, historyStatusFilter])
 
-  const filteredAuditEvents = useMemo(() => auditEvents.filter((event) => event.ritmNumber.toLowerCase().includes(historyRitmFilter.trim().toLowerCase())), [auditEvents, historyRitmFilter])
+  const filteredAuditEvents = useMemo(() => [...persistedAuditEvents, ...auditEvents]
+    .filter((event, index, events) => events.findIndex((candidate) => candidate.id === event.id) === index)
+    .filter((event) => event.ritmNumber.toLowerCase().includes(historyRitmFilter.trim().toLowerCase())), [auditEvents, persistedAuditEvents, historyRitmFilter])
+
+  const { data: pendingRitms = [], error: pendingRitmsError, isLoading: isLoadingPendingRitms, mutate: refreshPendingRitms } = useSWR(
+    ["servicenow", "pending-ritms"],
+    () => gateway.listPendingRitms(),
+    { fallbackData: gateway === demoServiceNowGateway ? demoPendingRitms : undefined, revalidateOnFocus: false },
+  )
 
   function recordAuditEvent(input: Omit<ServiceNowAuditEntry, "id" | "timestamp" | "actor">) {
     setAuditEvents((current) => [{ ...input, id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timestamp: new Date().toISOString(), actor: "Sessão atual" }, ...current])
@@ -101,7 +110,14 @@ export function ServiceNowPage() {
     setTicketStatus("Aberto")
     attemptCounts.current = {}
     try {
-      const request = await demoServiceNowGateway.findRitm(normalizedRitm)
+      const response: unknown = await gateway.findRitm(normalizedRitm)
+      const validation = response === null ? null : validateServiceNowRitmPayload(response)
+      const request = validation?.data ?? null
+      if (response !== null && !request) {
+        setQueryMessage(`A resposta do ServiceNow não passou na validação: ${validation?.issues.join(" ")}`)
+        recordAuditEvent({ ritmNumber: normalizedRitm, category: "Consulta", title: "Resposta inválida do ServiceNow", description: validation?.issues.join(" ") ?? "A estrutura retornada não é válida.", status: "Falha" })
+        return
+      }
       setActiveRitm(request)
       if (request) {
         setTicketStatus(request.status)
@@ -139,7 +155,9 @@ export function ServiceNowPage() {
     setIsLoadingLogs(true)
     setHistoryError("")
     try {
-      setQueryLogs(await demoServiceNowGateway.listQueryLogs())
+      const [logs, events] = await Promise.all([gateway.listQueryLogs(), gateway.listAuditEvents()])
+      setQueryLogs(logs)
+      setPersistedAuditEvents(events)
       setHistoryLoaded(true)
     } catch {
       setHistoryError("Não foi possível carregar o histórico. Tente novamente.")
@@ -158,7 +176,7 @@ export function ServiceNowPage() {
     setOperationRuns((current) => ({ ...current, [groupId]: { status: "Processando", attempts, attemptedAt: new Date().toISOString() } }))
 
     try {
-      const result = await demoServiceNowGateway.processAccessOperation({ ritmNumber: activeRitm.ritmNumber, groupId, operation: group.operation })
+      const result = await gateway.processAccessOperation({ ritmNumber: activeRitm.ritmNumber, groupId, operation: group.operation })
       if (result.status === "Falha") {
         const category = result.failureCategory ?? "Integração"
         setOperationRuns((current) => ({ ...current, [groupId]: { status: "Falha", attempts, attemptedAt: result.completedAt, failureCategory: category, message: result.message } }))
@@ -186,7 +204,7 @@ export function ServiceNowPage() {
     if (!activeRitm || activeRitm.isDemo || !allGroupsComplete || !validationPassed) return
     setIsUpdatingTicket(true)
     try {
-      const result = await updateServiceNowRitmStatus(activeRitm.ritmNumber, "Concluído")
+      const result = await gateway.updateRitmStatus({ ritmNumber: activeRitm.ritmNumber, status: "Concluído" })
       setTicketStatus(result.status)
       recordAuditEvent({ ritmNumber: activeRitm.ritmNumber, category: "Atualização", title: result.status === "Concluído" ? "Status do chamado atualizado" : "Falha ao atualizar chamado", description: result.message, status: result.status })
       if (result.status === "Concluído") toast.success("Status atualizado", { description: result.message })
@@ -278,7 +296,7 @@ export function ServiceNowPage() {
             </CardContent>
           </Card>
 
-          <PendingRitmsTable requests={demoPendingRitms} onOpenRitm={openRitmFromQueue} />
+          <PendingRitmsTable requests={pendingRitms} onOpenRitm={openRitmFromQueue} onRefresh={() => void refreshPendingRitms()} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila do ServiceNow." : ""} />
 
           {activeRitm ? <div id="ritm-details" tabIndex={-1} role="region" aria-label={`Detalhes do ${activeRitm.ritmNumber}`} className="flex scroll-mt-6 flex-col gap-4 outline-none" aria-live="polite">
             <section aria-label="Resumo do RITM" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -306,6 +324,11 @@ export function ServiceNowPage() {
                 <CardContent className="flex flex-col gap-4 p-4">
                   <div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Caminho de rede</p><code className="mt-2 block break-all rounded-lg border border-border bg-muted/50 px-3 py-2 font-mono text-xs leading-5">{activeRitm.networkArea.path || "Não informado"}</code></div>
                   <div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Descrição</p><p className="mt-1 text-sm leading-6">{activeRitm.networkArea.description || "Sem descrição informada."}</p></div>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Atributos retornados</p>
+                    {activeRitm.networkArea.attributes?.length ? <dl className="mt-2 grid gap-2 sm:grid-cols-2">{activeRitm.networkArea.attributes.map((attribute) => <div key={attribute.label} className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2"><dt className="text-xs text-muted-foreground">{attribute.label}</dt><dd className="mt-1 break-words text-sm font-medium">{attribute.value}</dd></div>)}</dl> : <p className="mt-1 text-xs leading-5 text-muted-foreground">Nenhum atributo adicional foi fornecido pela integração.</p>}
+                  </div>
+                  {activeRitm.queryInfo ? <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"><span>Origem: {activeRitm.queryInfo.source}</span><time dateTime={activeRitm.queryInfo.queriedAt}>Consultado em {formatTimestamp(activeRitm.queryInfo.queriedAt)}</time>{typeof activeRitm.queryInfo.durationMs === "number" ? <span>{activeRitm.queryInfo.durationMs} ms</span> : null}{activeRitm.queryInfo.correlationId ? <span className="font-mono">ID de correlação: {activeRitm.queryInfo.correlationId}</span> : null}</div> : null}
                   <Separator />
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Clock3Icon aria-hidden="true" className="size-4" /><span>Solicitação criada em {formatTimestamp(activeRitm.requestedAt)}</span><span aria-hidden="true">·</span><span>{activeRitm.networkArea.responsibleArea}</span></div>
                 </CardContent>
@@ -335,7 +358,7 @@ export function ServiceNowPage() {
               {isLoadingLogs ? <p role="status" className="py-2 text-sm text-muted-foreground">Carregando histórico…</p> : null}
               {historyError ? <div role="alert" className="flex flex-col gap-3 rounded-lg border border-destructive/25 bg-destructive/5 p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"><p>{historyError}</p><Button size="sm" variant="outline" onClick={() => void loadQueryLogs()}>Tentar novamente</Button></div> : null}
               {!isLoadingLogs && !historyError && filteredQueryLogs.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma consulta corresponde aos filtros selecionados.</p> : null}
-              {filteredQueryLogs.length > 0 ? <div className="overflow-x-auto rounded-lg border border-border/70"><Table className="[&_th]:h-8 [&_th]:px-2 [&_th]:py-1 [&_th]:text-xs [&_td]:p-1.5"><TableHeader><TableRow className="bg-muted/20 hover:bg-muted/20"><TableHead>RITM</TableHead><TableHead>Data e hora</TableHead><TableHead>Status</TableHead><TableHead>Duração</TableHead><TableHead>Usuário</TableHead></TableRow></TableHeader><TableBody>{filteredQueryLogs.map((log) => <TableRow key={log.id}><TableCell className="font-mono text-sm font-medium">{log.ritmNumber}</TableCell><TableCell><time className="text-sm text-muted-foreground" dateTime={log.timestamp}>{formatTimestamp(log.timestamp)}</time></TableCell><TableCell><Badge variant={log.status === "Sucesso" ? "secondary" : log.status === "Falha de integração" ? "destructive" : "outline"}>{log.status}</Badge></TableCell><TableCell className="text-sm text-muted-foreground">{log.duration}</TableCell><TableCell className="text-sm">{log.actor}</TableCell></TableRow>)}</TableBody></Table></div> : null}
+              {filteredQueryLogs.length > 0 ? <div className="overflow-x-auto rounded-lg border border-border/70"><Table className="[&_th]:h-8 [&_th]:px-2 [&_th]:py-1 [&_th]:text-xs [&_td]:p-1.5"><TableHeader><TableRow className="bg-muted/20 hover:bg-muted/20"><TableHead>RITM</TableHead><TableHead>Data e hora</TableHead><TableHead>Status</TableHead><TableHead>Duração</TableHead><TableHead>Usuário</TableHead></TableRow></TableHeader><TableBody>{filteredQueryLogs.map((log) => <TableRow key={log.id}><TableCell className="font-mono text-sm font-medium">{log.ritmNumber}</TableCell><TableCell><time className="text-sm text-muted-foreground" dateTime={log.timestamp}>{formatTimestamp(log.timestamp)}</time></TableCell><TableCell><div className="flex flex-col items-start gap-1"><Badge variant={log.status === "Sucesso" ? "secondary" : log.status === "Falha de integração" ? "destructive" : "outline"}>{log.status}</Badge>{log.message ? <span className="max-w-64 text-xs leading-5 text-muted-foreground">{log.message}</span> : null}{log.correlationId ? <span className="font-mono text-[11px] text-muted-foreground">ID {log.correlationId}</span> : null}</div></TableCell><TableCell className="text-sm text-muted-foreground">{log.duration}</TableCell><TableCell className="text-sm">{log.actor}</TableCell></TableRow>)}</TableBody></Table></div> : null}
             </CardContent>
           </Card>
 
