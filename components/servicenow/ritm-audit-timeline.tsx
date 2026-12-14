@@ -42,6 +42,7 @@ export function RitmAuditTimeline({ events, title = "Linha do tempo do RITM", de
                       <time dateTime={event.timestamp}>{formatTimestamp(event.timestamp)}</time>
                       <span>{event.actor}</span>
                       {event.groupId ? <span className="font-mono">Grupo {event.groupId}</span> : null}
+                      {event.correlationId ? <span className="font-mono">Correlação {event.correlationId}</span> : null}
                     </div>
                   </div>
                 </li>

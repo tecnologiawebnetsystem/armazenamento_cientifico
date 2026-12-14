@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { ActivityIcon, CalendarDaysIcon, EyeIcon, InboxIcon, SearchIcon } from "lucide-react"
+import { ActivityIcon, CalendarDaysIcon, InboxIcon, PlayCircleIcon, RefreshCwIcon, SearchIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,13 +13,16 @@ import type { ServiceNowRitm } from "@/lib/servicenow"
 type PendingRitmsTableProps = {
   requests: ServiceNowRitm[]
   onOpenRitm: (ritmNumber: string) => void
+  onRefresh: () => void
+  isRefreshing: boolean
+  error?: string
 }
 
 function formatRequestDate(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(value))
 }
 
-export function PendingRitmsTable({ requests, onOpenRitm }: PendingRitmsTableProps) {
+export function PendingRitmsTable({ requests, onOpenRitm, onRefresh, isRefreshing, error }: PendingRitmsTableProps) {
   const [filter, setFilter] = useState("")
   const pendingRequests = useMemo(() => requests
     .filter((request) => request.status === "Aberto" || request.status === "Em processamento")
@@ -41,11 +44,17 @@ export function PendingRitmsTable({ requests, onOpenRitm }: PendingRitmsTablePro
             <InboxIcon aria-hidden="true" className="size-4 text-primary" />
             Fila de RITMs pendentes
           </CardTitle>
-          <CardDescription>Abra uma solicitação para conferir todos os dados e continuar o atendimento.</CardDescription>
+          <CardDescription>Inicie o atendimento para recuperar os dados do RITM e avançar diretamente para a revisão dos acessos.</CardDescription>
         </div>
-        <Badge variant="outline" className="w-fit border-petrobras-yellow/50 bg-petrobras-yellow/15 text-foreground">Demonstração</Badge>
+        <div className="flex items-center gap-2">
+          {requests.some((request) => request.isDemo) ? <Badge variant="outline" className="w-fit border-petrobras-yellow/50 bg-petrobras-yellow/15 text-foreground">Demonstração</Badge> : null}
+          <Button variant="outline" size="sm" onClick={onRefresh} disabled={isRefreshing}>
+            <RefreshCwIcon data-icon="inline-start" className={isRefreshing ? "animate-spin" : undefined} />Atualizar fila
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 p-3 sm:p-4">
+        {error ? <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-wrap items-center gap-2" aria-label="Resumo da fila">
             <Badge variant="secondary" className="gap-1.5"><ActivityIcon aria-hidden="true" className="size-3.5" />{inProgressCount} em processamento</Badge>
@@ -71,8 +80,9 @@ export function PendingRitmsTable({ requests, onOpenRitm }: PendingRitmsTablePro
           </Empty>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-petrobras-green/10">
-            <Table className="[&_th]:h-8 [&_th]:px-2 [&_th]:py-1 [&_th]:text-xs [&_td]:p-1.5">
-              <TableCaption className="sr-only">RITMs pendentes disponíveis para consulta demonstrativa.</TableCaption>
+              <Table className="[&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5">
+
+              <TableCaption className="sr-only">RITMs pendentes disponíveis para consulta.</TableCaption>
               <TableHeader>
                 <TableRow className="bg-petrobras-green/5 hover:bg-petrobras-green/5">
                   <TableHead>RITM / solicitação</TableHead>
@@ -100,8 +110,8 @@ export function PendingRitmsTable({ requests, onOpenRitm }: PendingRitmsTablePro
                         <Badge variant={request.status === "Em processamento" ? "secondary" : "outline"}>{request.status}</Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="sm" onClick={() => onOpenRitm(request.ritmNumber)} aria-label={`Abrir detalhes do ${request.ritmNumber}`}>
-                          <EyeIcon data-icon="inline-start" />Abrir detalhes
+                        <Button variant="outline" size="sm" onClick={() => onOpenRitm(request.ritmNumber)} aria-label={`Iniciar atendimento do ${request.ritmNumber}`}>
+                          <PlayCircleIcon data-icon="inline-start" />Atender
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -111,7 +121,7 @@ export function PendingRitmsTable({ requests, onOpenRitm }: PendingRitmsTablePro
             </Table>
           </div>
         )}
-        <p className="text-xs leading-5 text-muted-foreground">Exemplos fictícios para apresentação. A consulta e as ações desta fila ainda não buscam ou alteram dados reais no SIGAC.</p>
+        {requests.some((request) => request.isDemo) ? <p className="text-xs leading-5 text-muted-foreground">Exemplos fictícios para apresentação. A consulta e as ações desta fila não buscam nem alteram dados reais no ServiceNow.</p> : null}
       </CardContent>
     </Card>
   )
