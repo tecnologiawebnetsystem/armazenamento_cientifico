@@ -19,12 +19,29 @@ import { PendingRitmsTable } from "@/components/servicenow/pending-ritms-table"
 import { RitmAuditTimeline } from "@/components/servicenow/ritm-audit-timeline"
 import { RitmValidationChecklist, type RitmValidationCheck } from "@/components/servicenow/ritm-validation-checklist"
 import { RitmWorkflow, type WorkflowStep } from "@/components/servicenow/ritm-workflow"
+import { getActivityLogs, recordAuditEvent as recordPersistentAuditEvent } from "@/lib/api-client"
 import { demoPendingRitms, demoServiceNowGateway, type ServiceNowAuditEntry, type ServiceNowGateway, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm, validateServiceNowRitmPayload } from "@/lib/servicenow"
 
 const statusVariant = (status: ServiceNowRitm["status"]) => status === "Concluído" ? "secondary" as const : status === "Falha" ? "destructive" as const : "outline" as const
 
 function formatTimestamp(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
+}
+
+function parseQueryLogDetails(value: string) {
+  try {
+    const details: unknown = JSON.parse(value)
+    return details && typeof details === "object" && !Array.isArray(details)
+      ? details as Record<string, unknown>
+      : {}
+  } catch {
+    return {}
+  }
+}
+
+function formatQueryDuration(value: unknown) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—"
+  return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(value / 1000)} s`
 }
 
 export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: ServiceNowGateway } = {}) {
@@ -39,6 +56,7 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
   const [isLoadingLogs, setIsLoadingLogs] = useState(false)
   const [historyLoaded, setHistoryLoaded] = useState(false)
   const [historyError, setHistoryError] = useState("")
+  const [queryEvidenceError, setQueryEvidenceError] = useState("")
   const [historyRitmFilter, setHistoryRitmFilter] = useState("")
   const [historyStatusFilter, setHistoryStatusFilter] = useState<ServiceNowQueryLog["status"] | "Todos">("Todos")
   const [operationRuns, setOperationRuns] = useState<Record<string, ServiceNowOperationRun>>({})
@@ -94,6 +112,34 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
     setAuditEvents((current) => [{ ...input, id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timestamp: new Date().toISOString(), actor: "Sessão atual" }, ...current])
   }
 
+  async function recordQueryEvidence(input: {
+    ritmNumber: string
+    status: ServiceNowQueryLog["status"]
+    message: string
+    durationMs: number
+    correlationId?: string
+  }) {
+    try {
+      await recordPersistentAuditEvent({
+        action: "consultar-area-rede",
+        entity: "servicenow_ritm",
+        entity_id: input.ritmNumber,
+        result: input.status === "Sucesso" ? "sucesso" : "erro",
+        details: {
+          numero_ritm: input.ritmNumber,
+          status_consulta: input.status,
+          duracao_ms: input.durationMs,
+          mensagem: input.message,
+          correlation_id: input.correlationId,
+          origem: "servicenow",
+        },
+      })
+      if (historyLoaded) void loadQueryLogs()
+    } catch {
+      setQueryEvidenceError(`A consulta ${input.ritmNumber} foi realizada, mas não foi possível persistir sua evidência na auditoria.`)
+    }
+  }
+
   async function loadRitmDetails(value: string, continueToProcessing = false) {
     const normalizedRitm = value.trim().toUpperCase()
     setRitmNumber(normalizedRitm)
@@ -110,21 +156,27 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
     setOperationRuns({})
     setAuditEvents([])
     setTicketStatus("Aberto")
+    setQueryEvidenceError("")
     attemptCounts.current = {}
+    const startedAt = Date.now()
     try {
       const response: unknown = await gateway.findRitm(normalizedRitm)
       const validation = response === null ? null : validateServiceNowRitmPayload(response)
       const request = validation?.data ?? null
       if (response !== null && !request) {
         setQueryMessage(`A resposta do ServiceNow não passou na validação: ${validation?.issues.join(" ")}`)
-        recordAuditEvent({ ritmNumber: normalizedRitm, category: "Consulta", title: "Resposta inválida do ServiceNow", description: validation?.issues.join(" ") ?? "A estrutura retornada não é válida.", status: "Falha" })
+        const message = validation?.issues.join(" ") ?? "A estrutura retornada não é válida."
+        recordAuditEvent({ ritmNumber: normalizedRitm, category: "Consulta", title: "Resposta inválida do ServiceNow", description: message, status: "Falha" })
+        await recordQueryEvidence({ ritmNumber: normalizedRitm, status: "Falha de integração", message, durationMs: Date.now() - startedAt })
         return
       }
       setActiveRitm(request)
       if (request) {
         setTicketStatus(request.status)
         setAutoStartedFromQueue(continueToProcessing)
-        recordAuditEvent({ ritmNumber: request.ritmNumber, category: "Consulta", title: "RITM localizado", description: `Solicitação ${request.requestNumber} consultada para análise do suporte.`, status: "Concluído" })
+        const message = `Solicitação ${request.requestNumber} consultada para análise do suporte.`
+        recordAuditEvent({ ritmNumber: request.ritmNumber, category: "Consulta", title: "RITM localizado", description: message, status: "Concluído" })
+        await recordQueryEvidence({ ritmNumber: request.ritmNumber, status: "Sucesso", message, durationMs: Date.now() - startedAt, correlationId: request.queryInfo?.correlationId })
         requestAnimationFrame(() => {
           const targetId = continueToProcessing ? "operacoes-acesso" : "ritm-details"
           const target = document.getElementById(targetId)
@@ -133,11 +185,15 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
         })
       } else {
         setQueryMessage("RITM não localizado na base demonstrativa. Confira o número e tente novamente.")
-        recordAuditEvent({ ritmNumber: normalizedRitm, category: "Consulta", title: "RITM não localizado", description: "A consulta não retornou uma solicitação correspondente.", status: "Falha" })
+        const message = "A consulta não retornou uma solicitação correspondente."
+        recordAuditEvent({ ritmNumber: normalizedRitm, category: "Consulta", title: "RITM não localizado", description: message, status: "Falha" })
+        await recordQueryEvidence({ ritmNumber: normalizedRitm, status: "Não encontrado", message, durationMs: Date.now() - startedAt })
       }
     } catch {
+      const message = "O serviço não respondeu à consulta. Verifique a integração antes de tentar novamente."
       setQueryMessage("Não foi possível consultar o RITM. Confira a conexão e tente novamente.")
-      recordAuditEvent({ ritmNumber: normalizedRitm, category: "Consulta", title: "Falha na consulta", description: "O serviço não respondeu à consulta. Verifique a integração antes de tentar novamente.", status: "Falha" })
+      recordAuditEvent({ ritmNumber: normalizedRitm, category: "Consulta", title: "Falha na consulta", description: message, status: "Falha" })
+      await recordQueryEvidence({ ritmNumber: normalizedRitm, status: "Falha de integração", message, durationMs: Date.now() - startedAt })
     } finally {
       setIsSearching(false)
     }
@@ -157,8 +213,27 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
     setIsLoadingLogs(true)
     setHistoryError("")
     try {
-      const [logs, events] = await Promise.all([gateway.listQueryLogs(), gateway.listAuditEvents()])
-      setQueryLogs(logs)
+      const [activityLogs, events] = await Promise.all([
+        getActivityLogs({ page: 1, limit: 100, action: "consultar-area-rede", entity: "servicenow_ritm" }),
+        gateway.listAuditEvents(),
+      ])
+      setQueryLogs(activityLogs.logs.map((log) => {
+        const details = parseQueryLogDetails(log.detalhes)
+        const queryStatus = details.status_consulta
+        const status: ServiceNowQueryLog["status"] = queryStatus === "Sucesso" || queryStatus === "Não encontrado" || queryStatus === "Falha de integração"
+          ? queryStatus
+          : log.resultado === "sucesso" ? "Sucesso" : "Falha de integração"
+        return {
+          id: log.id,
+          ritmNumber: log.entidadeId || String(details.numero_ritm ?? "—"),
+          timestamp: log.criadoEm,
+          status,
+          duration: formatQueryDuration(details.duracao_ms),
+          actor: log.userName || log.userId || "Usuário não identificado",
+          message: typeof details.mensagem === "string" ? details.mensagem : undefined,
+          correlationId: log.correlacaoId || (typeof details.correlation_id === "string" ? details.correlation_id : undefined),
+        }
+      }))
       setPersistedAuditEvents(events)
       setHistoryLoaded(true)
     } catch {
@@ -297,6 +372,7 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
                 <Button type="submit" disabled={isSearching} className="h-9 rounded-lg px-4 font-semibold shadow-sm sm:min-w-36"><SearchIcon data-icon="inline-start" />{isSearching ? "Consultando…" : "Consultar RITM"}</Button>
               </form>
               {queryMessage ? <p role="alert" aria-live="polite" className="mt-4 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm leading-6 text-destructive">{queryMessage}</p> : null}
+              {queryEvidenceError ? <p role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm leading-6 text-destructive">{queryEvidenceError}</p> : null}
             </CardContent>
           </Card>
 
