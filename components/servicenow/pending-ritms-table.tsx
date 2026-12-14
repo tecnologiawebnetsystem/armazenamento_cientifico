@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { ActivityIcon, CalendarDaysIcon, EyeIcon, InboxIcon, RefreshCwIcon, SearchIcon } from "lucide-react"
+import { ActivityIcon, CalendarDaysIcon, InboxIcon, PlayCircleIcon, RefreshCwIcon, SearchIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -44,7 +44,7 @@ export function PendingRitmsTable({ requests, onOpenRitm, onRefresh, isRefreshin
             <InboxIcon aria-hidden="true" className="size-4 text-primary" />
             Fila de RITMs pendentes
           </CardTitle>
-          <CardDescription>Abra uma solicitação para conferir todos os dados e continuar o atendimento.</CardDescription>
+          <CardDescription>Inicie o atendimento para recuperar os dados do RITM e avançar diretamente para a revisão dos acessos.</CardDescription>
         </div>
         <div className="flex items-center gap-2">
           {requests.some((request) => request.isDemo) ? <Badge variant="outline" className="w-fit border-petrobras-yellow/50 bg-petrobras-yellow/15 text-foreground">Demonstração</Badge> : null}
@@ -109,8 +109,8 @@ export function PendingRitmsTable({ requests, onOpenRitm, onRefresh, isRefreshin
                         <Badge variant={request.status === "Em processamento" ? "secondary" : "outline"}>{request.status}</Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="sm" onClick={() => onOpenRitm(request.ritmNumber)} aria-label={`Abrir detalhes do ${request.ritmNumber}`}>
-                          <EyeIcon data-icon="inline-start" />Abrir detalhes
+                        <Button variant="ghost" size="sm" onClick={() => onOpenRitm(request.ritmNumber)} aria-label={`Iniciar atendimento do ${request.ritmNumber}`}>
+                          <PlayCircleIcon data-icon="inline-start" />Iniciar atendimento
                         </Button>
                       </TableCell>
                     </TableRow>

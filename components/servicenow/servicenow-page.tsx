@@ -31,6 +31,7 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
   const [ritmNumber, setRitmNumber] = useState("")
   const [activeRitm, setActiveRitm] = useState<ServiceNowRitm | null>(null)
   const [isSearching, setIsSearching] = useState(false)
+  const [autoStartedFromQueue, setAutoStartedFromQueue] = useState(false)
   const [queryMessage, setQueryMessage] = useState("")
   const [activeTab, setActiveTab] = useState("consulta")
   const [queryLogs, setQueryLogs] = useState<ServiceNowQueryLog[]>([])
@@ -93,9 +94,10 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
     setAuditEvents((current) => [{ ...input, id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timestamp: new Date().toISOString(), actor: "Sessão atual" }, ...current])
   }
 
-  async function loadRitmDetails(value: string, scrollToDetails = false) {
+  async function loadRitmDetails(value: string, continueToProcessing = false) {
     const normalizedRitm = value.trim().toUpperCase()
     setRitmNumber(normalizedRitm)
+    setAutoStartedFromQueue(false)
     if (!/^RITM\d{5,}$/i.test(normalizedRitm)) {
       setQueryMessage("Informe um número de RITM válido, como RITM0012345.")
       setActiveRitm(null)
@@ -121,14 +123,14 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
       setActiveRitm(request)
       if (request) {
         setTicketStatus(request.status)
+        setAutoStartedFromQueue(continueToProcessing)
         recordAuditEvent({ ritmNumber: request.ritmNumber, category: "Consulta", title: "RITM localizado", description: `Solicitação ${request.requestNumber} consultada para análise do suporte.`, status: "Concluído" })
-        if (scrollToDetails) {
-          requestAnimationFrame(() => {
-            const details = document.getElementById("ritm-details")
-            details?.scrollIntoView({ behavior: "smooth", block: "start" })
-            details?.focus({ preventScroll: true })
-          })
-        }
+        requestAnimationFrame(() => {
+          const targetId = continueToProcessing ? "operacoes-acesso" : "ritm-details"
+          const target = document.getElementById(targetId)
+          target?.scrollIntoView({ behavior: "smooth", block: "start" })
+          target?.focus({ preventScroll: true })
+        })
       } else {
         setQueryMessage("RITM não localizado na base demonstrativa. Confira o número e tente novamente.")
         recordAuditEvent({ ritmNumber: normalizedRitm, category: "Consulta", title: "RITM não localizado", description: "A consulta não retornou uma solicitação correspondente.", status: "Falha" })
@@ -266,7 +268,7 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
       <PageHeader
         eyebrow="Integração · ServiceNow"
         title="Central de atendimento Service Now"
-        description="Consulte solicitações e acompanhe validações, acessos e histórico em um só lugar."
+        description="Recupere os dados do RITM pela fila e acompanhe validações, acessos e histórico em um só lugar."
         actions={<Badge variant="outline" className="gap-1.5 border-petrobras-yellow/50 bg-petrobras-yellow/15 text-foreground"><ShieldCheckIcon aria-hidden="true" />Ambiente demonstrativo</Badge>}
         className="min-h-0 gap-2 rounded-xl px-4 py-3 sm:px-5 sm:py-3"
       />
@@ -278,25 +280,25 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
         </TabsList>
 
         <TabsContent value="consulta" className="flex flex-col gap-3">
+          <PendingRitmsTable requests={pendingRitms} onOpenRitm={openRitmFromQueue} onRefresh={() => void refreshPendingRitms()} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila do ServiceNow." : ""} />
+
           <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
             <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 gap-1 px-4 py-3">
-              <CardTitle className="flex items-center gap-2 text-sm"><span className="grid size-7 place-items-center rounded-lg bg-petrobras-green/10 text-primary"><SearchIcon aria-hidden="true" className="size-4" /></span>Localizar solicitação</CardTitle>
-              <CardDescription className="text-xs">Informe o RITM para visualizar área de rede, responsáveis, permissões e próximas ações.</CardDescription>
+              <CardTitle className="flex items-center gap-2 text-sm"><span className="grid size-7 place-items-center rounded-lg bg-petrobras-green/10 text-primary"><SearchIcon aria-hidden="true" className="size-4" /></span>Buscar RITM por número</CardTitle>
+              <CardDescription className="text-xs">Use a busca manual somente para solicitações que não aparecem na fila. Os dados do chamado e dos acessos são carregados automaticamente.</CardDescription>
             </CardHeader>
             <CardContent className="p-3">
               <form onSubmit={searchRitm} className="flex flex-col gap-2 sm:flex-row sm:items-end">
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <label htmlFor="ritm-number" className="text-xs font-medium">Número do RITM</label>
                   <Input id="ritm-number" name="ritmNumber" autoComplete="off" spellCheck={false} placeholder="Ex.: RITM0012345" value={ritmNumber} onChange={(event) => { setRitmNumber(event.target.value.toUpperCase()); if (queryMessage) setQueryMessage("") }} aria-describedby="ritm-help" aria-invalid={Boolean(queryMessage)} className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
-                  <span id="ritm-help" className="text-xs leading-5 text-muted-foreground">Formato esperado: RITM seguido de pelo menos cinco dígitos.</span>
+                  <span id="ritm-help" className="text-xs leading-5 text-muted-foreground">Apenas o identificador é necessário; as demais informações vêm do RITM.</span>
                 </div>
                 <Button type="submit" disabled={isSearching} className="h-9 rounded-lg px-4 font-semibold shadow-sm sm:min-w-36"><SearchIcon data-icon="inline-start" />{isSearching ? "Consultando…" : "Consultar RITM"}</Button>
               </form>
               {queryMessage ? <p role="alert" aria-live="polite" className="mt-4 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm leading-6 text-destructive">{queryMessage}</p> : null}
             </CardContent>
           </Card>
-
-          <PendingRitmsTable requests={pendingRitms} onOpenRitm={openRitmFromQueue} onRefresh={() => void refreshPendingRitms()} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila do ServiceNow." : ""} />
 
           {activeRitm ? <div id="ritm-details" tabIndex={-1} role="region" aria-label={`Detalhes do ${activeRitm.ritmNumber}`} className="flex scroll-mt-6 flex-col gap-4 outline-none" aria-live="polite">
             <section aria-label="Resumo do RITM" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -341,7 +343,7 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
               <CardContent className="grid gap-0 divide-y sm:grid-cols-2 sm:divide-y-0 sm:divide-x">{activeRitm.responsibles.map((person) => <div key={person.email} className="flex flex-col gap-1 px-4 py-3"><div className="flex items-center justify-between gap-3"><p className="truncate text-sm font-medium">{person.name}</p><Badge variant="outline" className="w-fit shrink-0">{person.role}</Badge></div><a className="sigac-focus-ring inline-block max-w-full truncate rounded-sm text-xs text-muted-foreground underline-offset-4 hover:underline" href={`mailto:${person.email}`}>{person.email}</a></div>)}</CardContent>
             </Card>
 
-            <AccessOperationsTable key={activeRitm.ritmNumber} groups={activeRitm.accessGroups} runs={operationRuns} canProcess={validationPassed} onProcess={processGroups} />
+            <AccessOperationsTable key={activeRitm.ritmNumber} groups={activeRitm.accessGroups} runs={operationRuns} canProcess={validationPassed} autoSelectPending={autoStartedFromQueue} onProcess={processGroups} />
 
             <RitmAuditTimeline events={auditEvents.filter((event) => event.ritmNumber === activeRitm.ritmNumber)} />
           </div> : null}

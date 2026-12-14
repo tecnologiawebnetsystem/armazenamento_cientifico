@@ -14,6 +14,7 @@ type AccessOperationsTableProps = {
   groups: ServiceNowAccessGroup[]
   runs: Record<string, ServiceNowOperationRun>
   canProcess: boolean
+  autoSelectPending?: boolean
   onProcess: (groupIds: string[]) => Promise<void>
 }
 
@@ -27,8 +28,10 @@ function getStatusVariant(status: ServiceNowOperationRun["status"]) {
   return "outline" as const
 }
 
-export function AccessOperationsTable({ groups, runs, canProcess, onProcess }: AccessOperationsTableProps) {
-  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([])
+export function AccessOperationsTable({ groups, runs, canProcess, autoSelectPending = false, onProcess }: AccessOperationsTableProps) {
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>(() => autoSelectPending
+    ? groups.filter((group) => group.status !== "Concluído").map((group) => group.id)
+    : [])
   const [confirmationOpen, setConfirmationOpen] = useState(false)
   const [confirmationGroupIds, setConfirmationGroupIds] = useState<string[]>([])
   const eligibleGroups = useMemo(() => groups.filter((group) => {
@@ -59,11 +62,11 @@ export function AccessOperationsTable({ groups, runs, canProcess, onProcess }: A
 
   return (
     <>
-      <Card id="operacoes-acesso" className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
+      <Card id="operacoes-acesso" tabIndex={-1} className="scroll-mt-6 overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
         <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="flex items-center gap-2 text-sm"><ShieldCheckIcon aria-hidden="true" className="size-4 text-primary" />Acessos por grupo</CardTitle>
-            <CardDescription className="text-xs">Compare o acesso informado com o resultado solicitado e processe em lote ou individualmente.</CardDescription>
+            <CardDescription className="text-xs">{autoSelectPending ? "Dados recuperados do RITM; grupos pendentes selecionados automaticamente. Revise e confirme para processar." : "Compare o acesso informado com o resultado solicitado e processe em lote ou individualmente."}</CardDescription>
           </div>
           <Badge variant="outline" className="w-fit">{groups.length} grupos</Badge>
         </CardHeader>
