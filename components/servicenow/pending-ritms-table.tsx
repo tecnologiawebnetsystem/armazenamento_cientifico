@@ -80,7 +80,8 @@ export function PendingRitmsTable({ requests, onOpenRitm, onRefresh, isRefreshin
           </Empty>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-petrobras-green/10">
-            <Table className="[&_th]:h-8 [&_th]:px-2 [&_th]:py-1 [&_th]:text-xs [&_td]:p-1.5">
+              <Table className="[&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5">
+
               <TableCaption className="sr-only">RITMs pendentes disponíveis para consulta.</TableCaption>
               <TableHeader>
                 <TableRow className="bg-petrobras-green/5 hover:bg-petrobras-green/5">
@@ -109,8 +110,8 @@ export function PendingRitmsTable({ requests, onOpenRitm, onRefresh, isRefreshin
                         <Badge variant={request.status === "Em processamento" ? "secondary" : "outline"}>{request.status}</Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="sm" onClick={() => onOpenRitm(request.ritmNumber)} aria-label={`Iniciar atendimento do ${request.ritmNumber}`}>
-                          <PlayCircleIcon data-icon="inline-start" />Iniciar atendimento
+                        <Button variant="outline" size="sm" onClick={() => onOpenRitm(request.ritmNumber)} aria-label={`Iniciar atendimento do ${request.ritmNumber}`}>
+                          <PlayCircleIcon data-icon="inline-start" />Atender
                         </Button>
                       </TableCell>
                     </TableRow>

@@ -351,16 +351,16 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
     <PageLayout className="w-full min-w-0 gap-3 pb-2">
       <PageHeader
         eyebrow="Integração · ServiceNow"
-        title="Central de atendimento Service Now"
-        description="Recupere os dados do RITM pela fila e acompanhe validações, acessos e histórico em um só lugar."
-        actions={<Badge variant="outline" className="gap-1.5 border-petrobras-yellow/50 bg-petrobras-yellow/15 text-foreground"><ShieldCheckIcon aria-hidden="true" />Ambiente demonstrativo</Badge>}
+        title="Central de atendimento ServiceNow"
+        description="Gerencie RITMs pendentes, valide solicitações de acesso e acompanhe cada etapa do atendimento."
+        actions={gateway === demoServiceNowGateway ? <Badge variant="outline" className="gap-1.5 border-petrobras-yellow/50 bg-petrobras-yellow/15 text-foreground"><ShieldCheckIcon aria-hidden="true" />Ambiente demonstrativo</Badge> : undefined}
         className="min-h-0 gap-2 rounded-xl px-4 py-3 sm:px-5 sm:py-3"
       />
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full min-w-0 gap-3">
-        <TabsList aria-label="Seções da integração ServiceNow" className="h-9 w-full flex-wrap justify-start p-1 sm:w-fit">
-          <TabsTrigger value="consulta" className="h-7 gap-2 px-3 text-sm data-active:text-primary"><SearchIcon aria-hidden="true" />Atendimento</TabsTrigger>
-          <TabsTrigger value="historico" className="h-7 gap-2 px-3 text-sm data-active:text-primary"><HistoryIcon aria-hidden="true" />Histórico e auditoria</TabsTrigger>
+        <TabsList aria-label="Seções da integração ServiceNow" className="h-11 w-full flex-wrap justify-start rounded-xl border border-petrobras-green/10 bg-muted/40 p-1 sm:w-fit">
+          <TabsTrigger value="consulta" className="h-9 gap-2 rounded-lg px-4 text-sm data-active:bg-card data-active:text-primary data-active:shadow-sm"><SearchIcon aria-hidden="true" />Atendimento</TabsTrigger>
+          <TabsTrigger value="historico" className="h-9 gap-2 rounded-lg px-4 text-sm data-active:bg-card data-active:text-primary data-active:shadow-sm"><HistoryIcon aria-hidden="true" />Histórico e auditoria</TabsTrigger>
         </TabsList>
 
         <TabsContent value="consulta" className="flex flex-col gap-3">

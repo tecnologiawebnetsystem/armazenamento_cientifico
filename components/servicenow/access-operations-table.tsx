@@ -66,14 +66,14 @@ export function AccessOperationsTable({ groups, runs, canProcess, autoSelectPend
         <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="flex items-center gap-2 text-sm"><ShieldCheckIcon aria-hidden="true" className="size-4 text-primary" />Acessos por grupo</CardTitle>
-            <CardDescription className="text-xs">{autoSelectPending ? "Dados recuperados do RITM; grupos pendentes selecionados automaticamente. Revise e confirme para processar." : "Compare o acesso informado com o resultado solicitado e processe em lote ou individualmente."}</CardDescription>
+            <CardDescription className="text-xs">{autoSelectPending ? "Dados recuperados do RITM; grupos pendentes selecionados automaticamente. Revise e confirme para processar." : "Confira o acesso atual, o resultado esperado e a operação antes de processar em lote ou individualmente."}</CardDescription>
           </div>
           <Badge variant="outline" className="w-fit">{groups.length} grupos</Badge>
         </CardHeader>
         <CardContent className="p-0">
           {groups.length === 0 ? <p className="px-5 py-8 text-center text-sm text-muted-foreground">Este RITM não possui grupos de acesso para processar.</p> : (
             <div className="overflow-x-auto">
-              <Table className="[&_th]:h-8 [&_th]:px-2 [&_th]:py-1 [&_th]:text-xs [&_td]:p-1.5">
+              <Table className="[&_th]:h-11 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-3">
                 <TableHeader>
                   <TableRow className="bg-petrobras-green/5 hover:bg-petrobras-green/5">
                     <TableHead className="w-12">
@@ -130,7 +130,7 @@ export function AccessOperationsTable({ groups, runs, canProcess, autoSelectPend
             </div>
           )}
           <div className="flex flex-col gap-2 border-t border-petrobras-green/10 bg-petrobras-green/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs leading-5 text-muted-foreground">Falhas permanecem visíveis para reprocessamento; ações concluídas ficam bloqueadas para evitar duplicidade.</p>
+            <p className="text-xs leading-5 text-muted-foreground"><span className="font-semibold text-foreground">{selectedEligibleGroups.length} grupo(s) selecionado(s).</span> Falhas permanecem visíveis para reprocessamento; ações concluídas ficam bloqueadas para evitar duplicidade.</p>
             <Button size="sm" disabled={!canProcess || selectedEligibleGroups.length === 0} onClick={() => requestConfirmation(selectedEligibleGroups.map((group) => group.id))}>
               <ShieldCheckIcon data-icon="inline-start" />Processar selecionados{selectedEligibleGroups.length ? ` (${selectedEligibleGroups.length})` : ""}
             </Button>
