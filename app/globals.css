@@ -109,13 +109,13 @@
 }
 
 [data-admin-navigation="true"] {
-    --sidebar: var(--card);
+    --sidebar: color-mix(in oklch, var(--petrobras-green) 8%, var(--card));
     --sidebar-foreground: var(--foreground);
     --sidebar-primary: var(--petrobras-green);
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: color-mix(in oklch, var(--petrobras-green) 9%, var(--card));
+    --sidebar-accent: color-mix(in oklch, var(--petrobras-green) 16%, var(--card));
     --sidebar-accent-foreground: var(--petrobras-green);
-    --sidebar-border: color-mix(in oklch, var(--petrobras-green) 16%, var(--border));
+    --sidebar-border: color-mix(in oklch, var(--petrobras-green) 22%, var(--border));
     --sidebar-ring: var(--petrobras-green);
 }
 
