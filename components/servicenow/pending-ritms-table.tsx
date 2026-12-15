@@ -262,8 +262,8 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
                   <TableCaption className="sr-only">Campos do formulário do RITM {displayValue(selectedRequest.IDENTIFICADOR_PAI)}.</TableCaption>
                   <TableHeader>
                     <TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5">
-                      <TableHead className="w-1/3">Label</TableHead>
-                      <TableHead>Display</TableHead>
+                      <TableHead className="w-1/3">Tipo</TableHead>
+                      <TableHead>Valor</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
