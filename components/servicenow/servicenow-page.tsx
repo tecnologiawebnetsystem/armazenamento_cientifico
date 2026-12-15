@@ -353,7 +353,6 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
         eyebrow="Integração · ServiceNow"
         title="Central de atendimento ServiceNow"
         description="Gerencie RITMs pendentes, valide solicitações de acesso e acompanhe cada etapa do atendimento."
-        actions={gateway === demoServiceNowGateway ? <Badge variant="outline" className="gap-1.5 border-petrobras-yellow/50 bg-petrobras-yellow/15 text-foreground"><ShieldCheckIcon aria-hidden="true" />Ambiente demonstrativo</Badge> : undefined}
         className="min-h-0 gap-2 rounded-xl px-4 py-3 sm:px-5 sm:py-3"
       />
 
