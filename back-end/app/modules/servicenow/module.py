@@ -1,12 +1,111 @@
-from fastapi import APIRouter, Request
+from time import perf_counter
+from typing import Annotated
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import CurrentUser
 from app.core.authorization import canonical_role, require_capability
+from app.db.session import get_session
 
-from .schemas import RitmStatusUpdateRequest, RitmStatusUpdateResponse
-from .service import update_ritm_status
+from .repository import ServiceNowRepository
+from .schemas import RitmQueryLogPage, RitmStatusUpdateRequest, RitmStatusUpdateResponse
+from .service import query_ritm
 
 router = APIRouter(prefix="/api/servicenow", tags=["ServiceNow"])
+
+
+def _require_servicenow_access(current_user: dict) -> None:
+    role = current_user.get("role") if isinstance(current_user, dict) else None
+    if canonical_role(role) != "analista":
+        require_capability(current_user, "servicenow_update")
+
+
+@router.post("/ritms/{ritm_number}/query")
+async def query_ritm_route(
+    ritm_number: Annotated[str, Path(min_length=9, max_length=32)],
+    request: Request,
+    current_user: CurrentUser,
+    session: AsyncSession = Depends(get_session),
+):
+    _require_servicenow_access(current_user)
+    normalized = ritm_number.strip().upper()
+    correlation_id = str(uuid4())
+    started = perf_counter()
+    actor = str(current_user.get("user_id") or current_user.get("user_login") or "Usuário não identificado")
+    repository = ServiceNowRepository(session)
+    try:
+        result = await query_ritm(normalized)
+    except HTTPException as error:
+        await repository.record_query(
+            ritm_number=normalized[:32],
+            actor=actor,
+            status="Não encontrado" if error.status_code == 404 else "Falha de integração",
+            duration_ms=int((perf_counter() - started) * 1000),
+            message=str(error.detail),
+            correlation_id=correlation_id,
+        )
+        request.state.audit_action = "servicenow_ritm_query"
+        request.state.audit_entity = "servicenow_ritm"
+        request.state.audit_entity_id = normalized[:32]
+        raise
+    await repository.record_query(
+        ritm_number=normalized,
+        actor=actor,
+        status="Sucesso",
+        duration_ms=int((perf_counter() - started) * 1000),
+        message="Consulta ServiceNow concluída.",
+        correlation_id=correlation_id,
+    )
+    request.state.audit_action = "servicenow_ritm_query"
+    request.state.audit_entity = "servicenow_ritm"
+    request.state.audit_entity_id = normalized
+    return result
+
+
+@router.get("/query-history", response_model=RitmQueryLogPage)
+async def list_query_history(
+    current_user: CurrentUser,
+    session: AsyncSession = Depends(get_session),
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=25, ge=1, le=100),
+    ritm_number: str | None = Query(default=None, min_length=9, max_length=32, pattern=r"^RITM\d{5,}$"),
+):
+    _require_servicenow_access(current_user)
+    normalized = ritm_number.strip().upper() if ritm_number else None
+    rows, total = await ServiceNowRepository(session).list_queries(page=page, limit=limit, ritm_number=normalized)
+    return {
+        "items": [{
+            "id": row.id,
+            "ritmNumber": row.ritm_number,
+            "timestamp": row.created_at,
+            "status": row.status,
+            "durationMs": row.duration_ms,
+            "actor": row.actor,
+            "message": row.message,
+            "correlationId": row.correlation_id,
+        } for row in rows],
+        "page": page,
+        "limit": limit,
+        "total": total,
+        "totalPages": (total + limit - 1) // limit,
+    }
+
+
+@router.get("/ritms/pending")
+async def list_pending_ritms(current_user: CurrentUser):
+    _require_servicenow_access(current_user)
+    raise HTTPException(status_code=503, detail="A consulta de fila ServiceNow não está configurada: contrato da integração pendente.")
+
+
+@router.post("/ritms/{ritm_number}/groups/{group_id}/operations")
+async def process_group_operation(ritm_number: str, group_id: str, request: Request, current_user: CurrentUser):
+    _require_servicenow_access(current_user)
+    request.state.audit_action = "servicenow_access_operation_blocked"
+    request.state.audit_entity = "servicenow_access_group"
+    request.state.audit_entity_id = f"{ritm_number.strip().upper()}:{group_id[:64]}"
+    raise HTTPException(status_code=503, detail="Provisionamento de grupos indisponível: contrato do executor de acesso pendente.")
 
 
 @router.put("/ritms/{ritm_number}/status", response_model=RitmStatusUpdateResponse)
@@ -16,12 +115,11 @@ async def update_ritm_status_route(
     request: Request,
     current_user: CurrentUser,
 ) -> RitmStatusUpdateResponse:
-    role = current_user.get("role") if isinstance(current_user, dict) else None
-    if canonical_role(role) != "analista":
-        require_capability(current_user, "servicenow_update")
-
-    request.state.audit_action = "servicenow_status_update"
+    _require_servicenow_access(current_user)
+    request.state.audit_action = "servicenow_status_update_blocked"
     request.state.audit_entity = "servicenow_ritm"
     request.state.audit_entity_id = ritm_number.strip().upper()
-    result = await update_ritm_status(ritm_number, payload.status)
-    return RitmStatusUpdateResponse(**result)
+    raise HTTPException(
+        status_code=503,
+        detail="A atualização de status está bloqueada até que todas as operações de acesso sejam confirmadas pelo executor.",
+    )

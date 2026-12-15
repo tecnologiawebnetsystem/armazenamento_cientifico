@@ -19,8 +19,8 @@ import { PendingRitmsTable } from "@/components/servicenow/pending-ritms-table"
 import { RitmAuditTimeline } from "@/components/servicenow/ritm-audit-timeline"
 import { RitmValidationChecklist, type RitmValidationCheck } from "@/components/servicenow/ritm-validation-checklist"
 import { RitmWorkflow, type WorkflowStep } from "@/components/servicenow/ritm-workflow"
-import { getActivityLogs, recordAuditEvent as recordPersistentAuditEvent } from "@/lib/api-client"
-import { demoPendingRitms, demoServiceNowGateway, type ServiceNowAuditEntry, type ServiceNowGateway, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm, validateServiceNowRitmPayload } from "@/lib/servicenow"
+import { recordAuditEvent as recordPersistentAuditEvent } from "@/lib/api-client"
+import { serviceNowGateway, type ServiceNowAuditEntry, type ServiceNowGateway, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm, validateServiceNowRitmPayload } from "@/lib/servicenow"
 
 const statusVariant = (status: ServiceNowRitm["status"]) => status === "Concluído" ? "secondary" as const : status === "Falha" ? "destructive" as const : "outline" as const
 
@@ -28,23 +28,7 @@ function formatTimestamp(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
 }
 
-function parseQueryLogDetails(value: string) {
-  try {
-    const details: unknown = JSON.parse(value)
-    return details && typeof details === "object" && !Array.isArray(details)
-      ? details as Record<string, unknown>
-      : {}
-  } catch {
-    return {}
-  }
-}
-
-function formatQueryDuration(value: unknown) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "—"
-  return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(value / 1000)} s`
-}
-
-export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: ServiceNowGateway } = {}) {
+export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: ServiceNowGateway } = {}) {
   const [ritmNumber, setRitmNumber] = useState("")
   const [activeRitm, setActiveRitm] = useState<ServiceNowRitm | null>(null)
   const [isSearching, setIsSearching] = useState(false)
@@ -85,7 +69,6 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
   const failedGroupCount = activeRitm?.accessGroups.filter((group) => operationRuns[group.id]?.status === "Falha").length ?? 0
   const pendingOperationCount = activeRitm ? activeRitm.accessGroups.length - completedGroupCount : 0
   const allGroupsComplete = Boolean(activeRitm && activeRitm.accessGroups.length > 0 && completedGroupCount === activeRitm.accessGroups.length)
-  const isDemoRitm = activeRitm?.isDemo === true
 
   const workflowSteps: WorkflowStep[] = activeRitm ? [
     { label: "RITM localizado", detail: `${activeRitm.ritmNumber} encontrado na consulta.`, status: "Concluído" },
@@ -107,7 +90,7 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
   const { data: pendingRitms = [], error: pendingRitmsError, isLoading: isLoadingPendingRitms, mutate: refreshPendingRitms } = useSWR(
     ["servicenow", "pending-ritms"],
     () => gateway.listPendingRitms(),
-    { fallbackData: gateway === demoServiceNowGateway ? demoPendingRitms : undefined, revalidateOnFocus: false },
+    { revalidateOnFocus: false },
   )
 
   function recordAuditEvent(input: Omit<ServiceNowAuditEntry, "id" | "timestamp" | "actor">) {
@@ -215,27 +198,11 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
     setIsLoadingLogs(true)
     setHistoryError("")
     try {
-      const [activityLogs, events] = await Promise.all([
-        getActivityLogs({ page: 1, limit: 100, action: "consultar-area-rede", entity: "servicenow_ritm" }),
+      const [logs, events] = await Promise.all([
+        gateway.listQueryLogs(),
         gateway.listAuditEvents(),
       ])
-      setQueryLogs(activityLogs.logs.map((log) => {
-        const details = parseQueryLogDetails(log.detalhes)
-        const queryStatus = details.status_consulta
-        const status: ServiceNowQueryLog["status"] = queryStatus === "Sucesso" || queryStatus === "Não encontrado" || queryStatus === "Falha de integração"
-          ? queryStatus
-          : log.resultado === "sucesso" ? "Sucesso" : "Falha de integração"
-        return {
-          id: log.id,
-          ritmNumber: log.entidadeId || String(details.numero_ritm ?? "—"),
-          timestamp: log.criadoEm,
-          status,
-          duration: formatQueryDuration(details.duracao_ms),
-          actor: log.userName || log.userId || "Usuário não identificado",
-          message: typeof details.mensagem === "string" ? details.mensagem : undefined,
-          correlationId: log.correlacaoId || (typeof details.correlation_id === "string" ? details.correlation_id : undefined),
-        }
-      }))
+      setQueryLogs(logs)
       setPersistedAuditEvents(events)
       setHistoryLoaded(true)
     } catch {
@@ -287,7 +254,7 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
   }
 
   async function updateRitmStatus() {
-    if (!activeRitm || activeRitm.isDemo || !allGroupsComplete || !validationPassed) return
+    if (!activeRitm || !allGroupsComplete || !validationPassed) return
     setIsUpdatingTicket(true)
     try {
       const result = await gateway.updateRitmStatus({ ritmNumber: activeRitm.ritmNumber, status: "Concluído" })
@@ -319,10 +286,6 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
       document.getElementById("operacoes-acesso")?.scrollIntoView({ behavior: "smooth", block: "center" })
       return
     }
-    if (isDemoRitm && ticketStatus !== "Concluído") {
-      toast.info("Atualização não enviada", { description: "O status deste registro local não será enviado ao ServiceNow." })
-      return
-    }
     if (ticketStatus !== "Concluído") {
       setIsTicketUpdateDialogOpen(true)
       return
@@ -337,9 +300,7 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
       ? { title: `${failedGroupCount} grupo(s) precisam de atenção`, description: "Revise a categoria da falha e reprocesse os grupos afetados.", label: "Ir para reprocessamento", icon: TriangleAlertIcon }
       : pendingOperationCount > 0
         ? { title: `${pendingOperationCount} grupo(s) aguardam processamento`, description: "Selecione os grupos solicitados e confirme a operação em lote ou individualmente.", label: "Ir para acessos", icon: ArrowRightIcon }
-      : isDemoRitm && ticketStatus !== "Concluído"
-        ? { title: "Atualização bloqueada", description: "Os dados desta solicitação vieram da base local. O status não será alterado no ServiceNow.", label: "Ver restrição", icon: ShieldCheckIcon }
-        : ticketStatus === "Falha"
+      : ticketStatus === "Falha"
           ? { title: "Falha ao atualizar o chamado", description: "Revise a integração e tente registrar novamente a conclusão do RITM.", label: "Tentar atualização novamente", icon: TriangleAlertIcon }
           : ticketStatus !== "Concluído"
             ? { title: "Acessos concluídos; falta atualizar o chamado", description: "Registre o encerramento do RITM depois de confirmar as alterações nos grupos.", label: "Atualizar chamado", icon: ArrowRightIcon }
@@ -448,7 +409,7 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
             </CardContent>
           </Card>
 
-          <RitmAuditTimeline events={filteredAuditEvents} title="Trilha de auditoria desta sessão" description="Consultas, concessões, revogações, tentativas e atualizações feitas nesta sessão. No backend, esta trilha deverá vir do serviço de auditoria." />
+          <RitmAuditTimeline events={filteredAuditEvents} title="Trilha de auditoria da sessão" description="Eventos de atendimento visíveis nesta sessão. As tentativas de consulta ficam registradas no histórico persistente do backend." />
         </TabsContent>
       </Tabs>
 

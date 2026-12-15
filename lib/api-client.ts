@@ -12,6 +12,7 @@ import type {
   PlatformCatalogs,
   PlatformContext,
 } from "@/lib/types"
+import type { ServiceNowAccessOperationResult, ServiceNowQueryLog, ServiceNowRitm, ServiceNowTicketUpdateResult } from "@/lib/servicenow"
 
 const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim()
 // No desenvolvimento, chamadas relativas passam pelo rewrite do Next e evitam CORS entre :3000 e :8080.
@@ -83,17 +84,34 @@ export function isApiError(error: unknown, status?: number): error is ApiError {
   )
 }
 
-export type ServiceNowRitmStatusUpdate = {
-  status: "Concluído"
-  updatedAt: string
-  message: string
+export async function queryServiceNowRitm(ritmNumber: string) {
+  return request<ServiceNowRitm>(`/api/servicenow/ritms/${encodeURIComponent(ritmNumber)}/query`, { method: "POST" })
+}
+
+export async function getPendingServiceNowRitms() {
+  return request<ServiceNowRitm[]>("/api/servicenow/ritms/pending")
+}
+
+export async function getServiceNowQueryHistory(params: { page?: number; limit?: number; ritmNumber?: string } = {}) {
+  const query = new URLSearchParams()
+  if (params.page) query.set("page", String(params.page))
+  if (params.limit) query.set("limit", String(params.limit))
+  if (params.ritmNumber) query.set("ritm_number", params.ritmNumber)
+  return request<{ items: Array<Omit<ServiceNowQueryLog, "duration"> & { durationMs: number }>; page: number; limit: number; total: number; totalPages: number }>(`/api/servicenow/query-history?${query}`)
+}
+
+export async function processServiceNowGroup(ritmNumber: string, groupId: string) {
+  return request<ServiceNowAccessOperationResult>(
+    `/api/servicenow/ritms/${encodeURIComponent(ritmNumber)}/groups/${encodeURIComponent(groupId)}/operations`,
+    { method: "POST" },
+  )
 }
 
 export async function updateServiceNowRitmStatus(
   ritmNumber: string,
   status: "Concluído"
 ) {
-  return request<ServiceNowRitmStatusUpdate>(
+  return request<ServiceNowTicketUpdateResult>(
     `/api/servicenow/ritms/${encodeURIComponent(ritmNumber)}/status`,
     {
       method: "PUT",

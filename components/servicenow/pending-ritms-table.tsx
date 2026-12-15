@@ -120,7 +120,6 @@ export function PendingRitmsTable({ requests, onOpenRitm, onRefresh, isRefreshin
             </Table>
           </div>
         )}
-        {requests.some((request) => request.isDemo) ? <p className="text-xs leading-5 text-muted-foreground">Os itens desta fila são dados locais. As consultas e ações não são enviadas ao ServiceNow nem ao diretório.</p> : null}
       </CardContent>
     </Card>
   )

@@ -2,7 +2,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.core.config import Settings, settings
-from app.modules.servicenow.service import _resolve_status, update_ritm_status
+from app.modules.servicenow.service import _resolve_status, query_ritm, update_ritm_status
 
 
 def test_blank_servicenow_timeout_uses_default_when_not_configured():
@@ -111,5 +111,22 @@ async def test_update_ritm_status_rejects_invalid_reference_before_network(monke
 
     with pytest.raises(HTTPException) as error:
         await update_ritm_status("not-a-ritm", "Concluído")
+
+    assert error.value.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_query_requires_official_service_now_contract():
+    with pytest.raises(HTTPException) as error:
+        await query_ritm("RITM0012345")
+
+    assert error.value.status_code == 503
+    assert "contrato oficial da API pendente" in error.value.detail
+
+
+@pytest.mark.asyncio
+async def test_query_rejects_invalid_ritm_before_provider_access():
+    with pytest.raises(HTTPException) as error:
+        await query_ritm("not-a-ritm")
 
     assert error.value.status_code == 422

@@ -11,6 +11,16 @@ from app.core.config import settings
 RITM_PATTERN = re.compile(r"^RITM\d{5,}$", re.IGNORECASE)
 
 
+async def query_ritm(ritm_number: str) -> dict:
+    normalized_number = ritm_number.strip().upper()
+    if not RITM_PATTERN.fullmatch(normalized_number):
+        raise HTTPException(status_code=422, detail="Referência RITM inválida.")
+    raise HTTPException(
+        status_code=503,
+        detail="Consulta ServiceNow não configurada: contrato oficial da API pendente.",
+    )
+
+
 def _resolve_status(status: str) -> str:
     if not settings.servicenow_status_map_json.strip():
         raise HTTPException(
