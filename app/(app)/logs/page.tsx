@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { PetrobrasLoading } from "@/components/petrobras-loading"
 import { PageHeader, PageLayout } from "@/components/shared/page-layout"
-import { getActivityLogs, getProjects, recordAuditEvent } from "@/lib/api-client"
+import { ApiError, getActivityLogs, getProjects, recordAuditEvent } from "@/lib/api-client"
 import type { ActivityLog } from "@/lib/types"
 
 type LogWithUser = ActivityLog & { userName?: string | null; userEmail?: string | null }
@@ -134,6 +134,15 @@ const exportFields: ExportField[] = [
   { key: "criadoEm", label: "Data e hora" },
 ]
 
+function formatLogDetails(details: string) {
+  if (!details) return "Nenhum detalhe técnico foi registrado."
+  try {
+    return JSON.stringify(JSON.parse(details), null, 2)
+  } catch {
+    return details
+  }
+}
+
 function getExportValue(log: LogWithUser, key: string, projectNames: Map<string, string>) {
   const values: Record<string, string> = {
     evento: `${displayAction(log.acao)} · ${displayEntity(log.entidade)}`,
@@ -204,11 +213,11 @@ export default function LogsPage() {
     ["Eventos capturados", allLogs.length, ActivityIcon],
     ["Usuários observados", users, UserRoundIcon],
     ["Ações distintas", actions.length, ShieldCheckIcon],
-    ["Eventos com erro", errors, errors ? XIcon : ShieldCheckIcon],
+    ["Falhas nesta página", errors, errors ? XIcon : ShieldCheckIcon],
   ]
 
   if (isLoading && !data) return <main className="flex flex-col gap-6"><h1 className="font-heading text-2xl font-semibold tracking-[-0.03em] text-foreground text-balance sm:text-3xl lg:text-[2.15rem]">Logs de auditoria</h1><PetrobrasLoading label="Carregando trilha de auditoria..." /></main>
-  if (error || !data) return <main className="flex flex-col gap-6"><p className="text-destructive">Não foi possível carregar os logs.</p></main>
+  if (error || !data) return <main className="flex flex-col gap-6"><h1 className="font-heading text-2xl font-semibold tracking-[-0.03em] text-foreground">Logs de auditoria</h1><section className="grid gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-5" role="alert"><p className="font-semibold text-destructive">Não foi possível carregar os logs.</p><p className="text-sm text-muted-foreground">{error instanceof Error ? error.message : "Ocorreu um erro inesperado ao consultar a API."}</p>{error instanceof ApiError && <dl className="grid gap-2 border-t border-destructive/15 pt-3 text-xs sm:grid-cols-2"><div><dt className="font-semibold text-muted-foreground">Requisição</dt><dd className="mt-1 break-all font-mono">{error.method} {error.path} · HTTP {error.status}</dd></div><div><dt className="font-semibold text-muted-foreground">ID de correlação</dt><dd className="mt-1 break-all font-mono">{error.requestId ?? "Não recebido pela API"}</dd></div></dl>}</section></main>
 
   return <PageLayout>
     <PageHeader
@@ -294,6 +303,13 @@ export default function LogsPage() {
               <div><span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Usuário</span><p className="mt-1 font-medium">{selectedLog.userName ?? selectedLog.userId ?? "Usuário não identificado"}</p></div>
               {selectedLog.userEmail && <div className="min-w-0"><span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">E-mail</span><p className="mt-1 break-all font-mono text-xs leading-5">{selectedLog.userEmail}</p></div>}
               <div><span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rota / método</span><p className="mt-1 break-all font-mono text-xs leading-5">{selectedLog.metodoHttp ?? (selectedLog.acao === "cav4_authorization" ? "GET" : "")} {selectedLog.rota ?? (selectedLog.acao === "cav4_authorization" ? "/api/auth/cav4/callback" : "—")}</p></div>
+              <div><span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">ID de correlação</span><p className="mt-1 break-all font-mono text-xs leading-5">{selectedLog.correlacaoId || "Não informado"}</p></div>
+              <div><span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Duração</span><p className="mt-1 font-mono text-xs leading-5">{selectedLog.duracaoMs == null ? "Não informada" : `${selectedLog.duracaoMs.toFixed(2)} ms`}</p></div>
+              {selectedLog.ipAddress && <div><span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">IP de origem</span><p className="mt-1 font-mono text-xs leading-5">{selectedLog.ipAddress}</p></div>}
+            </section>
+            <section className="grid gap-3 border-t pt-5" aria-label="Detalhes técnicos do evento">
+              <div><h3 className="font-semibold">Detalhes técnicos</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Use o ID de correlação para localizar a requisição nos logs do servidor. Dados sensíveis de entrada não são registrados aqui.</p></div>
+              <pre className="max-h-72 overflow-auto rounded-lg border bg-muted/30 p-4 font-mono text-xs leading-5 text-foreground whitespace-pre-wrap break-words">{formatLogDetails(selectedLog.detalhes)}</pre>
             </section>
             {selectedLog.acao === "cav4_authorization" && (() => {
               let parsed: Record<string, unknown> | null = null

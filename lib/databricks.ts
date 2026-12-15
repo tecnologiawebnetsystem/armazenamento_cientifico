@@ -38,6 +38,16 @@ type DatabricksConfig = {
   catalog: string
   schema: string
   table: string
+  n2Codigo: string
+}
+
+const MAX_RITM_LENGTH = 128
+
+function hasControlCharacters(value: string) {
+  return [...value].some((character) => {
+    const codePoint = character.codePointAt(0) ?? 0
+    return codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f)
+  })
 }
 
 function getDatabricksConfig(): DatabricksConfig {
@@ -48,14 +58,12 @@ function getDatabricksConfig(): DatabricksConfig {
     catalog: process.env.DATABRICKS_CATALOG_AIDA?.trim() ?? "",
     schema: process.env.DATABRICKS_SCHEMA_AIDA?.trim() ?? "",
     table: process.env.DATABRICKS_TABLE_AIDA?.trim() ?? "",
+    n2Codigo: process.env.DATABRICKS_N2_CODIGO?.trim() ?? "",
   }
-  const missing = Object.entries(config)
-    .filter(([, value]) => !value)
-    .map(([key]) => key)
 
-  if (missing.length > 0) {
+  if (Object.values(config).some((value) => !value)) {
     throw new DatabricksQueryError(
-      "Configure as seis variáveis DATABRICKS_*_AIDA nas variáveis de ambiente do projeto."
+      "Configure as seis variáveis DATABRICKS_*_AIDA e DATABRICKS_N2_CODIGO nas variáveis de ambiente do projeto."
     )
   }
 
@@ -69,14 +77,32 @@ function getDatabricksConfig(): DatabricksConfig {
     !/^\/sql\/1\.0\/warehouses\/[A-Za-z0-9-]+$/.test(config.httpPath) ||
     ![config.catalog, config.schema, config.table].every((identifier) =>
       /^[A-Za-z_][A-Za-z0-9_]*$/.test(identifier)
-    )
+    ) ||
+    config.n2Codigo.length > MAX_RITM_LENGTH ||
+    hasControlCharacters(config.n2Codigo)
   ) {
     throw new DatabricksQueryError(
-      "Uma ou mais configurações do Databricks AIDA têm formato inválido. Confira tenant, hostname, HTTP path, catálogo, schema e tabela."
+      "Uma ou mais configurações do Databricks AIDA têm formato inválido. Confira tenant, hostname, HTTP path, catálogo, schema, tabela e código N2."
     )
   }
 
   return config
+}
+
+function normalizeRitm(value?: string) {
+  const ritm = value?.trim()
+  if (!ritm) return undefined
+
+  if (
+    ritm.length > MAX_RITM_LENGTH ||
+    hasControlCharacters(ritm)
+  ) {
+    throw new DatabricksQueryError(
+      `O RITM deve ter no máximo ${MAX_RITM_LENGTH} caracteres imprimíveis.`
+    )
+  }
+
+  return ritm
 }
 
 async function getAccessToken(tenantId: string) {
@@ -142,9 +168,12 @@ function queryErrorForStatus(status: number) {
   return "O Databricks não conseguiu executar a consulta. Verifique o estado do SQL Warehouse e tente novamente."
 }
 
-export async function getFirstTenDatabricksRecords(): Promise<DatabricksQueryResult> {
+export async function getFirstTenDatabricksRecords(
+  ritmInput?: string
+): Promise<DatabricksQueryResult> {
   try {
     const config = getDatabricksConfig()
+    const ritm = normalizeRitm(ritmInput)
     const warehouseId = config.httpPath.match(
       /^\/sql\/1\.0\/warehouses\/([A-Za-z0-9-]+)$/
     )?.[1]
@@ -155,6 +184,11 @@ export async function getFirstTenDatabricksRecords(): Promise<DatabricksQueryRes
       )
     }
 
+    const statement = `SELECT * FROM \`${config.catalog}\`.\`${config.schema}\`.\`${config.table}\` WHERE CAT_OPERACIONAL_N2_CODIGO = :n2_codigo${ritm ? " AND ID_CHAMADO_PAI = :ritm" : ""} LIMIT ${MAX_ROWS}`
+    const parameters = [
+      { name: "n2_codigo", value: config.n2Codigo, type: "STRING" },
+      ...(ritm ? [{ name: "ritm", value: ritm, type: "STRING" }] : []),
+    ]
     const accessToken = await getAccessToken(config.tenantId)
     const response = await fetch(
       `https://${config.hostname}/api/2.0/sql/statements`,
@@ -168,7 +202,8 @@ export async function getFirstTenDatabricksRecords(): Promise<DatabricksQueryRes
           warehouse_id: warehouseId,
           catalog: config.catalog,
           schema: config.schema,
-          statement: `SELECT * FROM \`${config.catalog}\`.\`${config.schema}\`.\`${config.table}\` LIMIT ${MAX_ROWS}`,
+          statement,
+          parameters,
           wait_timeout: "50s",
           on_wait_timeout: "CANCEL",
           disposition: "INLINE",

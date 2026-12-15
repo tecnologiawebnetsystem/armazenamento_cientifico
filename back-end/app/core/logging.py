@@ -19,6 +19,7 @@ class HumanFormatter(logging.Formatter):
         area = record.name.replace("app.", "")
         user_id = user_id_var.get()
         request_id = request_id_var.get()
+        request_id = getattr(record, "request_id", request_id)
         line = f"{timestamp} | {record.levelname:<8} | {area:<28} | {record.getMessage()}"
         line += f" | request_id={request_id}"
         if user_id != "-":
@@ -34,10 +35,17 @@ class JsonFormatter(logging.Formatter):
             "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
             "level": record.levelname,
             "logger": record.name,
+            "source": record.pathname,
+            "line": record.lineno,
+            "function": record.funcName,
             "message": record.getMessage(),
-            "user_id": user_id_var.get(),
-            "request_id": request_id_var.get(),
+            "user_id": getattr(record, "user_id", user_id_var.get()),
+            "request_id": getattr(record, "request_id", request_id_var.get()),
         }
+        for key in ("method", "path", "status_code", "duration_ms", "error_type", "error_code"):
+            value = getattr(record, key, None)
+            if value is not None:
+                payload[key] = value
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, ensure_ascii=False)
