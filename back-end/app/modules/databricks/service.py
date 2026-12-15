@@ -8,8 +8,10 @@ from fastapi import HTTPException
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
-MAX_ROWS = 10
+DEFAULT_ROWS = 20
+MAX_ROWS = 100
 MAX_RITM_LENGTH = 128
+MAX_QUERY_LENGTH = 4000
 TENANT_PATTERN = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
     re.IGNORECASE,
@@ -99,9 +101,190 @@ def _normalize_ritm(value: str | None) -> str | None:
     return ritm
 
 
-async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]:
+SQL_IDENTIFIER = r"(?:`[A-Za-z_][A-Za-z0-9_]*`|[A-Za-z_][A-Za-z0-9_]*)"
+QUERY_PATTERN = re.compile(
+    rf"\A\s*SELECT\s+(?P<projection>.+?)\s+FROM\s+"
+    rf"(?P<table>{SQL_IDENTIFIER}(?:\s*\.\s*{SQL_IDENTIFIER}){{0,2}})"
+    rf"(?:\s+WHERE\s+(?P<where>.*?))?"
+    rf"(?:\s+ORDER\s+BY\s+(?P<order>.*?))?"
+    rf"(?:\s+LIMIT\s+(?P<limit>\d+))?\s*\Z",
+    re.IGNORECASE | re.DOTALL,
+)
+PREDICATE_PATTERN = re.compile(
+    rf"\s*(?P<column>{SQL_IDENTIFIER})\s*"
+    r"(?:(?P<null_operator>IS\s+(?:NOT\s+)?NULL)|"
+    r"(?P<operator><=|>=|<>|!=|=|<|>|LIKE)\s*"
+    r"(?P<value>'(?:''|[^'])*'|-?\d+(?:\.\d+)?))",
+    re.IGNORECASE,
+)
+ORDER_FIELD_PATTERN = re.compile(
+    rf"\s*(?P<column>{SQL_IDENTIFIER})(?:\s+(?P<direction>ASC|DESC))?\s*\Z",
+    re.IGNORECASE,
+)
+
+
+def _unquote_identifier(value: str) -> str:
+    value = value.strip()
+    return value[1:-1] if value.startswith("`") else value
+
+
+def _parse_identifier_list(value: str, *, allow_star: bool = False) -> list[str]:
+    if allow_star and value.strip() == "*":
+        return ["*"]
+    identifiers = [item.strip() for item in value.split(",")]
+    if not identifiers or any(not re.fullmatch(SQL_IDENTIFIER, item) for item in identifiers):
+        raise HTTPException(
+            status_code=422,
+            detail="Use nomes de colunas simples, separados por vírgula, ou * no SELECT.",
+        )
+    return [_unquote_identifier(item) for item in identifiers]
+
+
+def _parse_where_clause(where: str | None) -> tuple[list[str], list[dict[str, str]]]:
+    if not where:
+        return [], []
+    where = where.strip()
+
+    clauses: list[str] = []
+    parameters: list[dict[str, str]] = []
+    position = 0
+    while position < len(where):
+        match = PREDICATE_PATTERN.match(where, position)
+        if not match:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "WHERE aceita apenas comparações simples de coluna e valor, "
+                    "unidas por AND. Subconsultas e OR não são aceitos."
+                ),
+            )
+
+        column = _unquote_identifier(match.group("column"))
+        null_operator = match.group("null_operator")
+        if null_operator:
+            normalized_operator = re.sub(r"\s+", " ", null_operator.upper())
+            clauses.append(f"`{column}` {normalized_operator}")
+        else:
+            operator = match.group("operator").upper()
+            value = match.group("value")
+            if value.startswith("'"):
+                parameter_name = f"filter_{len(parameters)}"
+                parameter_value = value[1:-1].replace("''", "'")
+                parameters.append(
+                    {"name": parameter_name, "value": parameter_value, "type": "STRING"}
+                )
+                clauses.append(f"`{column}` {operator} :{parameter_name}")
+            else:
+                clauses.append(f"`{column}` {operator} {value}")
+
+        position = match.end()
+        if position == len(where):
+            break
+        conjunction = re.match(r"\s+AND\s+", where[position:], re.IGNORECASE)
+        if not conjunction:
+            raise HTTPException(
+                status_code=422,
+                detail="WHERE aceita somente condições unidas por AND.",
+            )
+        position += conjunction.end()
+
+    return clauses, parameters
+
+
+def _build_safe_statement(
+    config: dict[str, str], sql_input: str | None, ritm: str | None
+) -> tuple[str, list[dict[str, str]], str]:
+    if sql_input is None:
+        display_sql = (
+            f"SELECT *\nFROM `{config['catalog']}`.`{config['schema']}`.`{config['table']}`"
+            f"\nLIMIT {DEFAULT_ROWS}"
+        )
+    else:
+        display_sql = sql_input.strip()
+
+    if (
+        not display_sql
+        or len(display_sql) > MAX_QUERY_LENGTH
+        or _has_control_characters(
+            display_sql.replace("\n", "").replace("\r", "").replace("\t", "")
+        )
+        or any(marker in display_sql for marker in (";", "--", "/*", "*/"))
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Informe uma consulta SELECT válida de até 4.000 caracteres, sem comentários ou ponto e vírgula.",
+        )
+
+    query_match = QUERY_PATTERN.fullmatch(display_sql)
+    if not query_match:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "A consulta deve ser um SELECT simples da tabela configurada. "
+                "São aceitos WHERE, ORDER BY e LIMIT; comandos de escrita, joins e subconsultas não são permitidos."
+            ),
+        )
+
+    configured_table = [config["catalog"], config["schema"], config["table"]]
+    requested_table = [
+        _unquote_identifier(part) for part in re.split(r"\s*\.\s*", query_match.group("table"))
+    ]
+    if [part.casefold() for part in requested_table] != [
+        part.casefold() for part in configured_table
+    ]:
+        raise HTTPException(
+            status_code=422,
+            detail="A consulta só pode acessar a tabela SIGAC configurada no backend.",
+        )
+
+    projection = _parse_identifier_list(query_match.group("projection"), allow_star=True)
+    select_sql = "*" if projection == ["*"] else ", ".join(f"`{column}`" for column in projection)
+    where_clauses, filter_parameters = _parse_where_clause(query_match.group("where"))
+    if ritm:
+        where_clauses.append("UPPER(TRIM(CAST(`ID_CHAMADO_PAI` AS STRING))) = UPPER(:ritm)")
+
+    order_sql = ""
+    if query_match.group("order"):
+        order_fields = []
+        for item in query_match.group("order").split(","):
+            order_match = ORDER_FIELD_PATTERN.fullmatch(item)
+            if not order_match:
+                raise HTTPException(
+                    status_code=422,
+                    detail="ORDER BY aceita apenas nomes de coluna e direção ASC ou DESC.",
+                )
+            column = _unquote_identifier(order_match.group("column"))
+            direction = (order_match.group("direction") or "ASC").upper()
+            order_fields.append(f"`{column}` {direction}")
+        order_sql = f" ORDER BY {', '.join(order_fields)}"
+
+    limit = int(query_match.group("limit") or DEFAULT_ROWS)
+    if limit < 1 or limit > MAX_ROWS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"LIMIT deve estar entre 1 e {MAX_ROWS} registros.",
+        )
+
+    conditions = ["`CAT_OPERACIONAL_N2_CODIGO` = :n2_codigo", *where_clauses]
+    statement = (
+        f"SELECT {select_sql} FROM `{config['catalog']}`.`{config['schema']}`.`{config['table']}` "
+        f"WHERE {' AND '.join(conditions)}{order_sql} LIMIT {limit}"
+    )
+    parameters = [
+        {"name": "n2_codigo", "value": config["n2_codigo"], "type": "STRING"},
+        *filter_parameters,
+    ]
+    if ritm:
+        parameters.append({"name": "ritm", "value": ritm, "type": "STRING"})
+    return statement, parameters, display_sql
+
+
+async def get_databricks_records(
+    ritm_input: str | None = None, sql_input: str | None = None
+) -> dict[str, Any]:
     config = _configuration()
     ritm = _normalize_ritm(ritm_input)
+    statement, parameters, display_sql = _build_safe_statement(config, sql_input, ritm)
     warehouse_id = config["http_path"].rsplit("/", 1)[-1]
 
     stage = "entra_token"
@@ -144,21 +327,11 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
             logger.info("databricks_stage_succeeded stage=%s", stage)
             stage = "sql_statement"
             logger.info(
-                "databricks_stage_started stage=%s ritm_filter_applied=%s",
+                "databricks_stage_started stage=%s ritm_filter_applied=%s custom_sql=%s",
                 stage,
                 bool(ritm),
+                sql_input is not None,
             )
-            ritm_filter = (
-        " AND UPPER(TRIM(CAST(ID_CHAMADO_PAI AS STRING))) = UPPER(:ritm)" if ritm else ""
-    )
-            statement = (
-                f"SELECT * FROM `{config['catalog']}`.`{config['schema']}`.`{config['table']}` "
-                "WHERE CAT_OPERACIONAL_N2_CODIGO = :n2_codigo"
-                f"{ritm_filter} LIMIT {MAX_ROWS}"
-            )
-            parameters = [{"name": "n2_codigo", "value": config["n2_codigo"], "type": "STRING"}]
-            if ritm:
-                parameters.append({"name": "ritm", "value": ritm, "type": "STRING"})
 
             query_response = await client.post(
                 f"https://{config['hostname']}/api/2.0/sql/statements",
@@ -279,4 +452,4 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
         columns[index] if index < len(columns) else f"Coluna {index + 1}"
         for index in range(column_count)
     ]
-    return {"ok": True, "columns": columns, "rows": rows}
+    return {"ok": True, "columns": columns, "rows": rows, "sql": display_sql}
