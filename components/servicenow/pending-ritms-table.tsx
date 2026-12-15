@@ -18,6 +18,7 @@ type PendingRitmsTableProps = {
   isRefreshing: boolean
   error?: string
   manualRequest?: PendingServiceNowRitm | null
+  onSelectRequest?: (request: PendingServiceNowRitm) => void
 }
 
 function displayValue(value: unknown) {
@@ -72,7 +73,7 @@ function prettyJson(value: unknown) {
   }
 }
 
-export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPageChange, isRefreshing, error }: PendingRitmsTableProps) {
+export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPageChange, onSelectRequest, isRefreshing, error }: PendingRitmsTableProps) {
   const [filter, setFilter] = useState("")
   const [selectedRequest, setSelectedRequest] = useState<PendingServiceNowRitm | null>(null)
   const requestsWithRitmNumber = useMemo(() => requests.filter(hasRitmNumber), [requests])
@@ -85,14 +86,13 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
       request.Atendente,
       request.cat_operacional_n2,
       request.cat_operacional_n3,
-      request.mesa_atendimento,
     ].some((value) => displayValue(value).toLocaleLowerCase("pt-BR").includes(normalizedFilter)))
   }, [filter, requestsWithRitmNumber])
   const filteredManualRequest = useMemo(() => {
     if (!manualRequest || !hasRitmNumber(manualRequest)) return null
     const normalizedFilter = filter.trim().toLocaleLowerCase("pt-BR")
     if (!normalizedFilter) return manualRequest
-    return [manualRequest.IDENTIFICADOR_PAI, manualRequest.Status, manualRequest.Atendente, manualRequest.cat_operacional_n2, manualRequest.cat_operacional_n3, manualRequest.mesa_atendimento]
+    return [manualRequest.IDENTIFICADOR_PAI, manualRequest.Status, manualRequest.Atendente, manualRequest.cat_operacional_n2, manualRequest.cat_operacional_n3]
       .some((value) => displayValue(value).toLocaleLowerCase("pt-BR").includes(normalizedFilter))
       ? manualRequest
       : null
@@ -102,6 +102,11 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
     [filteredManualRequest, filteredRequests],
   )
   const rowKeyOccurrences = new Map<string, number>()
+
+  function selectRequest(request: PendingServiceNowRitm) {
+    setSelectedRequest(request)
+    onSelectRequest?.(request)
+  }
 
   return (
     <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
@@ -144,9 +149,6 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
                   <TableHead>Atendente</TableHead>
                   <TableHead>Solicitação</TableHead>
                   <TableHead>Operacional</TableHead>
-                  <TableHead>Mesa</TableHead>
-                  <TableHead>Motivo Canc.</TableHead>
-                  <TableHead>Impacto</TableHead>
                   <TableHead>Dt. Atualização</TableHead>
                   <TableHead>Dt. Registro</TableHead>
                 </TableRow>
@@ -159,15 +161,12 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
                   rowKeyOccurrences.set(baseRowKey, occurrence + 1)
                   const isSelected = selectedRequest === request
                   return (
-                    <TableRow key={`${baseRowKey}-${occurrence}`} tabIndex={0} aria-selected={isSelected} onClick={() => setSelectedRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRequest(request) } }} className="cursor-pointer transition-colors odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
+                    <TableRow key={`${baseRowKey}-${occurrence}`} tabIndex={0} aria-selected={isSelected} onClick={() => selectRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectRequest(request) } }} className="cursor-pointer transition-colors odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
                       <TableCell className="font-mono font-semibold"><span className="inline-flex items-center gap-2"><span>{ritmNumber}</span>{request.origemConsultaManual ? <Badge variant="secondary" className="font-sans">Consulta manual</Badge> : null}</span></TableCell>
                       <TableCell><Badge variant="outline">{displayValue(request.Status)}</Badge></TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.Atendente)}>{displayValue(request.Atendente)}</TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n2)}>{displayValue(request.cat_operacional_n2)}</TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n3)}>{displayValue(request.cat_operacional_n3)}</TableCell>
-                      <TableCell className="max-w-48 truncate" title={displayValue(request.mesa_atendimento)}>{displayValue(request.mesa_atendimento)}</TableCell>
-                      <TableCell className="max-w-48 truncate" title={displayValue(request.motivo_cancelamento)}>{displayValue(request.motivo_cancelamento)}</TableCell>
-                      <TableCell>{displayValue(request.impacto)}</TableCell>
                       <TableCell className="min-w-40"><span className="inline-flex items-center gap-1.5 text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_atualizacao)}</span></TableCell>
                       <TableCell className="min-w-40"><span className="inline-flex items-center gap-1.5 text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_registro)}</span></TableCell>
                     </TableRow>
@@ -177,19 +176,6 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
             </Table>
           </div>
         )}
-
-        {selectedRequest ? (
-          <section aria-label={`Detalhes do ${displayValue(selectedRequest.IDENTIFICADOR_PAI)}`} className="grid gap-3 border-t border-border/70 pt-4 lg:grid-cols-2">
-            <div className="min-w-0 rounded-xl border border-petrobras-green/10 bg-background p-3">
-              <h3 className="text-sm font-semibold">Dados do formulário</h3>
-              <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-3 font-mono text-xs leading-5">{prettyJson(selectedRequest.dados_formulario)}</pre>
-            </div>
-            <div className="min-w-0 rounded-xl border border-petrobras-green/10 bg-background p-3">
-              <h3 className="text-sm font-semibold">Notas de trabalho</h3>
-              <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-3 font-mono text-xs leading-5">{prettyJson(selectedRequest.notas_de_trabalho)}</pre>
-            </div>
-          </section>
-        ) : null}
 
         <div className="flex flex-col gap-2 border-t border-border/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground" aria-live="polite">Página {page} · exibindo no máximo 15 RITMs</p>
@@ -202,6 +188,19 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
             </Button>
           </nav>
         </div>
+
+        {selectedRequest && !selectedRequest.origemConsultaManual ? (
+          <section aria-label={`Detalhes do ${displayValue(selectedRequest.IDENTIFICADOR_PAI)}`} className="grid gap-3 border-t border-border/70 pt-4 lg:grid-cols-2">
+            <div className="min-w-0 rounded-xl border border-petrobras-green/10 bg-background p-3">
+              <h3 className="text-sm font-semibold">Dados do formulário</h3>
+              <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-3 font-mono text-xs leading-5">{prettyJson(selectedRequest.dados_formulario)}</pre>
+            </div>
+            <div className="min-w-0 rounded-xl border border-petrobras-green/10 bg-background p-3">
+              <h3 className="text-sm font-semibold">Notas de trabalho</h3>
+              <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-3 font-mono text-xs leading-5">{prettyJson(selectedRequest.notas_de_trabalho)}</pre>
+            </div>
+          </section>
+        ) : null}
       </CardContent>
     </Card>
   )

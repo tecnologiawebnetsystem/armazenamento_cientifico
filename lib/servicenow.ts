@@ -45,6 +45,7 @@ export interface ServiceNowAuditEntry {
   actor: string
   groupId?: string
   correlationId?: string
+  action?: string
 }
 
 export interface ServiceNowNetworkArea {
@@ -207,20 +208,22 @@ export const serviceNowGateway: ServiceNowGateway = {
         .filter((log) => log.acao.startsWith("servicenow_"))
         .map((log): ServiceNowAuditEntry => {
           const failed = log.resultado === "erro"
-          const isQuery = log.acao.includes("query")
+          const isQuery = log.acao === "servicenow_ritm_query"
+          const isSelection = log.acao === "servicenow_ritm_selected"
           const isGroupOperation = log.entidade === "servicenow_access_group"
           const [ritmNumber, groupId] = isGroupOperation ? log.entidadeId.split(":", 2) : [log.entidadeId, undefined]
           return {
             id: log.id,
             ritmNumber,
             timestamp: log.criadoEm,
-            category: isQuery ? "Consulta" : "Atualização",
-            title: isQuery ? (failed ? "Consulta ServiceNow sem sucesso" : "RITM consultado") : isGroupOperation ? "Tentativa de operação de grupo" : "Atualização de status do RITM",
+            category: isQuery || isSelection ? "Consulta" : "Atualização",
+            title: isSelection ? "Selecionou RITM no grid" : isQuery ? "Pesquisou RITM" : isGroupOperation ? "Solicitou operação de acesso" : "Solicitou atualização do status",
             description: failed ? "A solicitação não foi concluída; consulte o histórico para verificar o motivo." : "Solicitação confirmada pelo backend.",
             status: failed ? "Falha" : "Concluído",
-            actor: log.userName || log.userId || "Usuário não identificado",
+            actor: log.userId || log.userName || "Chave de usuário indisponível",
             groupId,
             correlationId: log.correlacaoId ?? undefined,
+            action: log.acao,
           }
         })
     } catch {

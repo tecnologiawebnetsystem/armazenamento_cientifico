@@ -6,7 +6,13 @@ from app.api.dependencies import get_current_user
 from app.core.config import Settings, settings
 from app.main import app
 from app.modules.servicenow import module as servicenow_controller
+from app.modules.servicenow.module import _query_actor_key
 from app.modules.servicenow.service import _resolve_status, query_ritm, update_ritm_status
+
+
+def test_query_actor_prefers_cav4_key_over_technical_user_id():
+    assert _query_actor_key({"cav4_user_id": "CHAVE-CAV4", "user_login": "LOGIN", "user_id": "user-uuid"}) == "CHAVE-CAV4"
+    assert _query_actor_key({"user_login": "LOGIN", "user_id": "user-uuid"}) == "LOGIN"
 
 
 def test_blank_servicenow_timeout_uses_default_when_not_configured():
