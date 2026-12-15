@@ -5,7 +5,15 @@ import { cookies } from "next/headers"
 
 export type DatabricksQueryResult =
   | { ok: true; columns: string[]; rows: unknown[][] }
-  | { ok: false; error: string }
+  | {
+      ok: false
+      error: string
+      diagnostic?: {
+        httpStatus: number | null
+        requestId: string | null
+        errorCode: string | null
+      }
+    }
 
 const SESSION_COOKIE = "wayon_session_id"
 
@@ -62,6 +70,8 @@ export async function getFirstTenDatabricksRecords(
       rows?: unknown[][]
       detail?: string
       message?: string
+      error?: string
+      request_id?: string
     } | null
 
     if (!response.ok) {
@@ -71,6 +81,13 @@ export async function getFirstTenDatabricksRecords(
           payload?.detail ??
           payload?.message ??
           `Não foi possível consultar o Databricks (HTTP ${response.status}).`,
+        diagnostic: {
+          httpStatus: response.status,
+          requestId:
+            response.headers.get("x-request-id") ?? payload?.request_id ?? null,
+          errorCode:
+            response.headers.get("x-diagnostic-code") ?? payload?.error ?? null,
+        },
       }
     }
 
@@ -97,6 +114,11 @@ export async function getFirstTenDatabricksRecords(
       ok: false,
       error:
         "Não foi possível acessar a API do backend. Verifique se ela está disponível.",
+      diagnostic: {
+        httpStatus: null,
+        requestId: null,
+        errorCode: "BACKEND_UNREACHABLE",
+      },
     }
   }
 }
