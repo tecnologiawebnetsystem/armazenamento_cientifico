@@ -1,10 +1,10 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, InboxIcon, RefreshCwIcon, SearchIcon } from "lucide-react"
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, InboxIcon, SearchIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -15,7 +15,6 @@ type PendingRitmsTableProps = {
   page: number
   hasNext: boolean
   onPageChange: (page: number) => void
-  onRefresh: () => void
   isRefreshing: boolean
   error?: string
 }
@@ -72,7 +71,7 @@ function prettyJson(value: unknown) {
   }
 }
 
-export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRefresh, isRefreshing, error }: PendingRitmsTableProps) {
+export function PendingRitmsTable({ requests, page, hasNext, onPageChange, isRefreshing, error }: PendingRitmsTableProps) {
   const [filter, setFilter] = useState("")
   const [selectedRequest, setSelectedRequest] = useState<PendingServiceNowRitm | null>(null)
   const requestsWithRitmNumber = useMemo(() => requests.filter(hasRitmNumber), [requests])
@@ -92,17 +91,11 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
 
   return (
     <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
-      <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <InboxIcon aria-hidden="true" className="size-4 text-primary" />
-            Fila de RITMs pendentes
-          </CardTitle>
-          <CardDescription>Registros SIGAC-AIDA pendentes, ordenados pela data de registro mais recente.</CardDescription>
-        </div>
-        <Button variant="outline" size="sm" onClick={onRefresh} disabled={isRefreshing}>
-          <RefreshCwIcon data-icon="inline-start" className={isRefreshing ? "animate-spin" : undefined} />Atualizar fila
-        </Button>
+      <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 px-4 py-3">
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <InboxIcon aria-hidden="true" className="size-4 text-primary" />
+          Fila de RITMs pendentes
+        </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 p-3 sm:p-4">
         {error ? <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
@@ -132,7 +125,7 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
               <TableCaption className="sr-only">RITMs pendentes. Selecione uma linha para consultar os dados do formulário e as notas de trabalho.</TableCaption>
               <TableHeader>
                 <TableRow className="bg-petrobras-green/5 hover:bg-petrobras-green/5">
-                  <TableHead>********</TableHead>
+                  <TableHead>RITMs</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Atendente</TableHead>
                   <TableHead>Solicitação</TableHead>
