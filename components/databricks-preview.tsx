@@ -8,6 +8,7 @@ import {
   Minus,
   Play,
   Plus,
+  RotateCcw,
   Rows3,
   Search,
   ShieldCheck,
@@ -154,14 +155,14 @@ export function DatabricksPreview({
       <header className="border-b-4 border-petrobras-yellow bg-petrobras-blue text-primary-foreground">
         <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div className="flex items-center gap-4">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/12 text-primary-foreground ring-1 ring-primary-foreground/20">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-petrobras-green text-primary-foreground shadow-sm ring-2 ring-petrobras-yellow/80">
               <Database aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-1">
               <p className="text-xs font-semibold tracking-[0.16em] text-petrobras-yellow uppercase">
                 Ambiente de consulta · Petrobras
               </p>
-              <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+              <h1 className="text-2xl font-semibold tracking-tight text-balance !text-primary-foreground sm:text-3xl">
                 SIGAC-AIDA
               </h1>
               <p className="text-sm text-primary-foreground/80">
@@ -183,17 +184,65 @@ export function DatabricksPreview({
       </header>
 
       <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <section
+          aria-label="Como consultar um chamado"
+          className="rounded-2xl border border-petrobras-green/15 bg-card p-4 shadow-[var(--sigac-shadow-surface)] sm:p-5"
+        >
+          <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <h2 className="text-sm font-semibold text-petrobras-blue">
+              Consulta em três passos
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              O escopo de segurança N2 é aplicado automaticamente.
+            </p>
+          </div>
+          <ol className="grid gap-3 sm:grid-cols-3">
+            <li className="flex items-center gap-3 rounded-xl bg-petrobras-green/5 p-3">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-petrobras-green text-sm font-bold text-primary-foreground">
+                1
+              </span>
+              <span className="text-sm leading-relaxed">
+                <strong>Localize</strong> pelo número do RITM.
+              </span>
+            </li>
+            <li className="flex items-center gap-3 rounded-xl bg-petrobras-yellow/15 p-3">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-petrobras-yellow text-sm font-bold text-foreground">
+                2
+              </span>
+              <span className="text-sm leading-relaxed">
+                <strong>Refine</strong> a consulta no editor SQL, se necessário.
+              </span>
+            </li>
+            <li className="flex items-center gap-3 rounded-xl bg-petrobras-blue/5 p-3">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-petrobras-blue text-sm font-bold text-primary-foreground">
+                3
+              </span>
+              <span className="text-sm leading-relaxed">
+                <strong>Analise</strong> os resultados na tabela abaixo.
+              </span>
+            </li>
+          </ol>
+        </section>
+
         <section aria-label="Filtro rápido por RITM">
-          <Card className="sigac-surface">
+          <Card className="sigac-surface overflow-hidden border-petrobras-green/20">
+            <CardHeader className="sigac-section-header px-4 py-3 sm:px-5">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <span className="grid size-8 place-items-center rounded-lg bg-petrobras-green/10 text-petrobras-green">
+                  <ListFilter aria-hidden="true" />
+                </span>
+                Filtro rápido por RITM
+              </CardTitle>
+              <CardDescription>
+                Localize um chamado sem editar SQL. O escopo operacional N2
+                continua ativo.
+              </CardDescription>
+            </CardHeader>
             <CardContent className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-end lg:justify-between">
               <div className="flex flex-col gap-1">
-                <h2 className="flex items-center gap-2 text-base font-semibold">
-                  <ListFilter aria-hidden="true" className="text-primary" />
-                  Filtro rápido
-                </h2>
                 <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                  Pesquise um chamado pelo RITM. O escopo do código operacional
-                  N2 é aplicado automaticamente.
+                  Informe o identificador completo do chamado; a consulta padrão
+                  será executada automaticamente.
                 </p>
               </div>
               <form
@@ -248,15 +297,16 @@ export function DatabricksPreview({
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
           <aside className="w-full shrink-0 lg:sticky lg:top-4 lg:w-72">
             <Card className="overflow-hidden">
-              <CardHeader className="border-b bg-muted/30 px-4 py-4">
+              <CardHeader className="border-b border-petrobras-green/15 bg-petrobras-green/5 px-4 py-4">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Database
-                    aria-hidden="true"
-                    className="size-4 text-primary"
-                  />
-                  Explorador de objetos
+                  <span className="grid size-8 place-items-center rounded-lg bg-petrobras-green/10 text-petrobras-green">
+                    <Database aria-hidden="true" />
+                  </span>
+                  Explorador de campos
                 </CardTitle>
-                <CardDescription>Catálogo e campos disponíveis</CardDescription>
+                <CardDescription>
+                  Escolha um campo para inserir na consulta
+                </CardDescription>
               </CardHeader>
               <CardContent className="p-2">
                 <div className="flex items-center gap-1 rounded-md px-2 py-2 text-sm font-medium">
@@ -312,7 +362,7 @@ export function DatabricksPreview({
           <div className="flex min-w-0 flex-1 flex-col gap-5">
             <section aria-labelledby="sql-editor-heading">
               <Card className="overflow-hidden">
-                <CardHeader className="gap-3 border-b bg-muted/30 px-4 py-4 sm:px-5">
+                <CardHeader className="gap-3 border-b border-petrobras-blue/15 bg-petrobras-blue/5 px-4 py-4 sm:px-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-col gap-1">
                       <CardTitle
@@ -369,18 +419,34 @@ export function DatabricksPreview({
                         escrita, JOIN ou subconsultas. O filtro de segurança N2
                         não pode ser removido. Use Ctrl+Enter para executar.
                       </p>
-                      <Button
-                        type="submit"
-                        disabled={isPending || !sql.trim()}
-                        className="shrink-0"
-                      >
-                        {isPending ? (
-                          <Spinner data-icon="inline-start" />
-                        ) : (
-                          <Play aria-hidden="true" data-icon="inline-start" />
-                        )}
-                        Executar consulta
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                        {defaultSql && sql !== defaultSql ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setSql(defaultSql)}
+                            disabled={isPending}
+                          >
+                            <RotateCcw
+                              aria-hidden="true"
+                              data-icon="inline-start"
+                            />
+                            Restaurar padrão
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="submit"
+                          disabled={isPending || !sql.trim()}
+                          className="shrink-0"
+                        >
+                          {isPending ? (
+                            <Spinner data-icon="inline-start" />
+                          ) : (
+                            <Play aria-hidden="true" data-icon="inline-start" />
+                          )}
+                          Executar consulta
+                        </Button>
+                      </div>
                     </div>
                   </form>
                 </CardContent>
@@ -389,14 +455,16 @@ export function DatabricksPreview({
 
             <section aria-labelledby="results-heading">
               <Card className="overflow-hidden">
-                <CardHeader className="gap-3 border-b bg-card px-4 py-4 sm:px-5">
+                <CardHeader className="gap-3 border-b border-petrobras-green/15 bg-petrobras-green/5 px-4 py-4 sm:px-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex flex-col gap-1">
                       <CardTitle
                         id="results-heading"
                         className="flex items-center gap-2"
                       >
-                        <Rows3 aria-hidden="true" className="text-primary" />
+                        <span className="grid size-8 place-items-center rounded-lg bg-petrobras-yellow/35 text-petrobras-blue">
+                          <Rows3 aria-hidden="true" />
+                        </span>
                         Resultados
                       </CardTitle>
                       <CardDescription>
