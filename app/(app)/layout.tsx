@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { getBackendSession } from "@/lib/session"
+import { getBackendSessionResult } from "@/lib/session"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { AppTopbar } from "@/components/layout/app-topbar"
@@ -8,8 +8,10 @@ import { RouteAccessGuard } from "@/components/layout/route-access-guard"
 import { ActivityTracker } from "@/components/layout/activity-tracker"
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await getBackendSession()
-  if (!user) redirect("/login")
+  const { user, accessDeniedReason } = await getBackendSessionResult()
+  if (!user) {
+    redirect(accessDeniedReason === "solicitante" ? "/login?auth_error=solicitante" : "/login")
+  }
 
   return (
     <SidebarProvider>

@@ -10,5 +10,6 @@ async function assertPage(path, expected, label) {
 }
 
 await assertPage("/login", ["Login Corporativo"], "login")
+await assertPage("/login?auth_error=solicitante", ["Acesso restrito", "Seu perfil de Solicitante no CAV4 não possui permissão"], "acesso negado ao solicitante")
 console.log("Wiki Dev: documentação mantida em wiki-dev.md")
 console.log("Frontend smoke tests: OK")
