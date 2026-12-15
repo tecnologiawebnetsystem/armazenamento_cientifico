@@ -86,14 +86,13 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
       request.Atendente,
       request.cat_operacional_n2,
       request.cat_operacional_n3,
-      request.mesa_atendimento,
     ].some((value) => displayValue(value).toLocaleLowerCase("pt-BR").includes(normalizedFilter)))
   }, [filter, requestsWithRitmNumber])
   const filteredManualRequest = useMemo(() => {
     if (!manualRequest || !hasRitmNumber(manualRequest)) return null
     const normalizedFilter = filter.trim().toLocaleLowerCase("pt-BR")
     if (!normalizedFilter) return manualRequest
-    return [manualRequest.IDENTIFICADOR_PAI, manualRequest.Status, manualRequest.Atendente, manualRequest.cat_operacional_n2, manualRequest.cat_operacional_n3, manualRequest.mesa_atendimento]
+    return [manualRequest.IDENTIFICADOR_PAI, manualRequest.Status, manualRequest.Atendente, manualRequest.cat_operacional_n2, manualRequest.cat_operacional_n3]
       .some((value) => displayValue(value).toLocaleLowerCase("pt-BR").includes(normalizedFilter))
       ? manualRequest
       : null
@@ -150,9 +149,6 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
                   <TableHead>Atendente</TableHead>
                   <TableHead>Solicitação</TableHead>
                   <TableHead>Operacional</TableHead>
-                  <TableHead>Mesa</TableHead>
-                  <TableHead>Motivo Canc.</TableHead>
-                  <TableHead>Impacto</TableHead>
                   <TableHead>Dt. Atualização</TableHead>
                   <TableHead>Dt. Registro</TableHead>
                 </TableRow>
@@ -171,9 +167,6 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
                       <TableCell className="max-w-48 truncate" title={displayValue(request.Atendente)}>{displayValue(request.Atendente)}</TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n2)}>{displayValue(request.cat_operacional_n2)}</TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n3)}>{displayValue(request.cat_operacional_n3)}</TableCell>
-                      <TableCell className="max-w-48 truncate" title={displayValue(request.mesa_atendimento)}>{displayValue(request.mesa_atendimento)}</TableCell>
-                      <TableCell className="max-w-48 truncate" title={displayValue(request.motivo_cancelamento)}>{displayValue(request.motivo_cancelamento)}</TableCell>
-                      <TableCell>{displayValue(request.impacto)}</TableCell>
                       <TableCell className="min-w-40"><span className="inline-flex items-center gap-1.5 text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_atualizacao)}</span></TableCell>
                       <TableCell className="min-w-40"><span className="inline-flex items-center gap-1.5 text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_registro)}</span></TableCell>
                     </TableRow>
@@ -183,6 +176,18 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
             </Table>
           </div>
         )}
+
+        <div className="flex flex-col gap-2 border-t border-border/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground" aria-live="polite">Página {page} · exibindo no máximo 15 RITMs</p>
+          <nav aria-label="Paginação dos RITMs pendentes" className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => onPageChange(page - 1)} disabled={page <= 1 || isRefreshing}>
+              <ChevronLeftIcon data-icon="inline-start" />Anterior
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => onPageChange(page + 1)} disabled={!hasNext || isRefreshing}>
+              Próxima<ChevronRightIcon data-icon="inline-end" />
+            </Button>
+          </nav>
+        </div>
 
         {selectedRequest && !selectedRequest.origemConsultaManual ? (
           <section aria-label={`Detalhes do ${displayValue(selectedRequest.IDENTIFICADOR_PAI)}`} className="grid gap-3 border-t border-border/70 pt-4 lg:grid-cols-2">
@@ -196,18 +201,6 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
             </div>
           </section>
         ) : null}
-
-        <div className="flex flex-col gap-2 border-t border-border/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground" aria-live="polite">Página {page} · exibindo no máximo 15 RITMs</p>
-          <nav aria-label="Paginação dos RITMs pendentes" className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => onPageChange(page - 1)} disabled={page <= 1 || isRefreshing}>
-              <ChevronLeftIcon data-icon="inline-start" />Anterior
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => onPageChange(page + 1)} disabled={!hasNext || isRefreshing}>
-              Próxima<ChevronRightIcon data-icon="inline-end" />
-            </Button>
-          </nav>
-        </div>
       </CardContent>
     </Card>
   )
