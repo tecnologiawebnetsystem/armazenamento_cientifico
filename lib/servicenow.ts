@@ -112,9 +112,31 @@ export interface ServiceNowTicketUpdateResult {
   message: string
 }
 
+export type PendingServiceNowRitm = {
+  IDENTIFICADOR_PAI: string
+  Status: string
+  Atendente: unknown
+  cat_operacional_n2: unknown
+  cat_operacional_n3: unknown
+  mesa_atendimento: unknown
+  motivo_cancelamento: unknown
+  impacto: unknown
+  data_atualizacao: unknown
+  data_registro: unknown
+  dados_formulario: unknown
+  notas_de_trabalho: unknown
+}
+
+export type PendingServiceNowRitmPage = {
+  items: PendingServiceNowRitm[]
+  page: number
+  limit: 15
+  hasNext: boolean
+}
+
 export interface ServiceNowGateway {
   findRitm(ritmNumber: string): Promise<ServiceNowRitm | null>
-  listPendingRitms(): Promise<ServiceNowRitm[]>
+  listPendingRitms(page: number): Promise<PendingServiceNowRitmPage>
   listQueryLogs(): Promise<ServiceNowQueryLog[]>
   listAuditEvents(): Promise<ServiceNowAuditEntry[]>
   processAccessOperation(input: ServiceNowAccessOperationRequest): Promise<ServiceNowAccessOperationResult>
@@ -158,8 +180,8 @@ export const serviceNowGateway: ServiceNowGateway = {
   async findRitm(ritmNumber) {
     return queryServiceNowRitm(ritmNumber)
   },
-  async listPendingRitms() {
-    return getPendingServiceNowRitms()
+  async listPendingRitms(page) {
+    return getPendingServiceNowRitms(page)
   },
   async listQueryLogs() {
     const result = await getServiceNowQueryHistory({ page: 1, limit: 100 })

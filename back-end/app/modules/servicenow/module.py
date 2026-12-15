@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import CurrentUser
 from app.core.authorization import canonical_role, require_capability
 from app.db.session import get_session
+from app.modules.databricks.service import get_pending_ritms_page
 
 from .repository import ServiceNowRepository
 from .schemas import RitmQueryLogPage, RitmStatusUpdateRequest, RitmStatusUpdateResponse
@@ -94,9 +95,16 @@ async def list_query_history(
 
 
 @router.get("/ritms/pending")
-async def list_pending_ritms(current_user: CurrentUser):
+async def list_pending_ritms(
+    request: Request,
+    current_user: CurrentUser,
+    page: int = Query(default=1, ge=1, le=66_667),
+):
     _require_servicenow_access(current_user)
-    raise HTTPException(status_code=503, detail="A consulta de fila ServiceNow não está configurada: contrato da integração pendente.")
+    request.state.audit_action = "servicenow_pending_ritms_read"
+    request.state.audit_entity = "servicenow_ritm_queue"
+    request.state.audit_entity_id = f"page:{page}"
+    return await get_pending_ritms_page(page)
 
 
 @router.post("/ritms/{ritm_number}/groups/{group_id}/operations")

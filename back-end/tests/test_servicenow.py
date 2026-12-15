@@ -1,7 +1,11 @@
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
+from app.api.dependencies import get_current_user
 from app.core.config import Settings, settings
+from app.main import app
+from app.modules.servicenow import module as servicenow_controller
 from app.modules.servicenow.service import _resolve_status, query_ritm, update_ritm_status
 
 
@@ -35,6 +39,34 @@ def test_status_uses_configured_sigac_mapping(monkeypatch):
     )
 
     assert _resolve_status("Concluído") == "<status SIGAC aprovado>"
+
+
+def test_pending_ritm_get_returns_paginated_records_for_analyst(monkeypatch):
+    async def provide_analista():
+        return {"id": "user-1", "role": "analista"}
+
+    async def return_page(page):
+        assert page == 2
+        return {
+            "items": [{"IDENTIFICADOR_PAI": "RITM12345", "Status": "Em andamento"}],
+            "page": page,
+            "limit": 15,
+            "hasNext": False,
+        }
+
+    monkeypatch.setattr(servicenow_controller, "get_pending_ritms_page", return_page)
+    app.dependency_overrides[get_current_user] = provide_analista
+    try:
+        with TestClient(app) as client:
+            response = client.get("/api/servicenow/ritms/pending?page=2")
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+    assert response.status_code == 200
+    assert response.json()["page"] == 2
+    assert response.json()["limit"] == 15
+    assert response.json()["hasNext"] is False
+    assert response.json()["items"][0]["IDENTIFICADOR_PAI"] == "RITM12345"
 
 
 @pytest.mark.asyncio
