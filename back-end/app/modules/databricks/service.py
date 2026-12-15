@@ -493,6 +493,8 @@ async def get_pending_ritms_page(page: int) -> dict[str, Any]:
     sql = (
         f"SELECT {projection} FROM `{config['catalog']}`.`{config['schema']}`.`{config['table']}` "
         "WHERE Status <> 'Closed Complete' "
+        "AND IDENTIFICADOR_PAI IS NOT NULL "
+        "AND IDENTIFICADOR_PAI <> '' "
         "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI DESC "
         f"LIMIT {PENDING_RITM_PAGE_SIZE + 1} OFFSET {offset}"
     )
