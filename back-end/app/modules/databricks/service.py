@@ -241,7 +241,7 @@ def _build_safe_statement(
     select_sql = "*" if projection == ["*"] else ", ".join(f"`{column}`" for column in projection)
     where_clauses, filter_parameters = _parse_where_clause(query_match.group("where"))
     if ritm:
-        where_clauses.append("UPPER(TRIM(CAST(`ID_CHAMADO_PAI` AS STRING))) = UPPER(:ritm)")
+        where_clauses.append("UPPER(TRIM(CAST(`IDENTIFICADOR_PAI` AS STRING))) = UPPER(:ritm)")
 
     order_sql = ""
     if query_match.group("order"):

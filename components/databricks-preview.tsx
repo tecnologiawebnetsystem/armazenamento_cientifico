@@ -33,6 +33,13 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
@@ -78,6 +85,10 @@ export function DatabricksPreview({
   const [ritm, setRitm] = useState(initialRitm)
   const [activeRitm, setActiveRitm] = useState(initialRitm)
   const [isViewExpanded, setIsViewExpanded] = useState(false)
+  const [expandedCell, setExpandedCell] = useState<{
+    column: string
+    value: string
+  } | null>(null)
   const [isPending, startTransition] = useTransition()
   const sqlEditorRef = useRef<HTMLTextAreaElement>(null)
 
@@ -139,31 +150,31 @@ export function DatabricksPreview({
   }
 
   return (
-    <main className="min-h-svh bg-background text-foreground">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-5 px-4 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+    <div className="light -mx-4 min-h-full bg-background text-foreground sm:-mx-6 lg:-mx-8">
+      <header className="border-b-4 border-petrobras-yellow bg-petrobras-blue text-primary-foreground">
+        <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div className="flex items-center gap-4">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/12 text-primary-foreground ring-1 ring-primary-foreground/20">
               <Database aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-1">
-              <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
-                Ambiente de consulta
+              <p className="text-xs font-semibold tracking-[0.16em] text-petrobras-yellow uppercase">
+                Ambiente de consulta · Petrobras
               </p>
               <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
                 SIGAC-AIDA
               </h1>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-primary-foreground/80">
                 Explorador de chamados no Databricks
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="gap-1.5 px-3 py-1.5">
+            <Badge className="gap-1.5 border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1.5 text-primary-foreground">
               <Activity aria-hidden="true" data-icon="inline-start" />
               Produção
             </Badge>
-            <Badge variant="secondary" className="gap-1.5 px-3 py-1.5">
+            <Badge className="gap-1.5 border border-petrobras-yellow/60 bg-petrobras-yellow px-3 py-1.5 text-foreground">
               <ShieldCheck aria-hidden="true" data-icon="inline-start" />
               Somente leitura
             </Badge>
@@ -345,7 +356,7 @@ export function DatabricksPreview({
                           autoCapitalize="off"
                           autoCorrect="off"
                           aria-describedby="sql-help"
-                          className="min-h-40 resize-y rounded-lg border-0 bg-foreground px-4 py-4 font-mono text-sm leading-6 text-background shadow-inner placeholder:text-background/60 focus-visible:ring-primary"
+                          className="min-h-40 resize-y rounded-lg border border-border bg-card px-4 py-4 font-mono text-sm leading-6 text-foreground shadow-inner placeholder:text-muted-foreground focus-visible:ring-primary"
                         />
                       </Field>
                     </FieldGroup>
@@ -409,17 +420,18 @@ export function DatabricksPreview({
                     <div className="max-h-[65svh] overflow-auto">
                       <Table
                         aria-label="Resultados da consulta SQL"
-                        className="min-w-max"
+                        className="min-w-[64rem] table-fixed"
                       >
-                        <TableHeader className="sticky top-0 z-10 bg-muted">
-                          <TableRow className="hover:bg-muted">
-                            <TableHead className="sticky left-0 z-20 w-14 bg-muted text-right font-mono text-xs text-muted-foreground">
+                        <TableHeader className="sticky top-0 z-10 bg-petrobras-blue">
+                          <TableRow className="border-petrobras-yellow/70 hover:bg-petrobras-blue">
+                            <TableHead className="sticky left-0 z-20 w-14 bg-petrobras-blue text-right font-mono text-xs text-primary-foreground">
                               #
                             </TableHead>
                             {columnEntries.map(({ value: column, key }) => (
                               <TableHead
                                 key={key}
-                                className="max-w-72 align-top font-mono text-xs font-semibold"
+                                className="w-64 max-w-64 border-r border-primary-foreground/15 align-middle font-mono text-xs font-semibold text-primary-foreground"
+                                title={column}
                               >
                                 {column}
                               </TableHead>
@@ -431,20 +443,42 @@ export function DatabricksPreview({
                             ({ value: row, key: rowKey }, rowIndex) => (
                               <TableRow
                                 key={rowKey}
-                                className="odd:bg-card even:bg-muted/20"
+                                className="h-12 odd:bg-card even:bg-muted/30 hover:bg-petrobras-green/5"
                               >
-                                <TableCell className="sticky left-0 bg-inherit text-right font-mono text-xs text-muted-foreground">
+                                <TableCell className="sticky left-0 w-14 bg-inherit text-right font-mono text-xs text-muted-foreground">
                                   {rowIndex + 1}
                                 </TableCell>
                                 {columnEntries.map(
-                                  ({ key: columnKey }, columnIndex) => (
-                                    <TableCell
-                                      key={`${rowKey}-${columnKey}`}
-                                      className="max-w-80 font-mono text-xs leading-5 break-all whitespace-pre-wrap"
-                                    >
-                                      {formatCell(row[columnIndex])}
-                                    </TableCell>
-                                  )
+                                  (
+                                    { value: column, key: columnKey },
+                                    columnIndex
+                                  ) => {
+                                    const value = formatCell(row[columnIndex])
+                                    const isLongValue = value.length > 36
+
+                                    return (
+                                      <TableCell
+                                        key={`${rowKey}-${columnKey}`}
+                                        className="w-64 max-w-64 truncate border-r border-border/70 font-mono text-xs"
+                                      >
+                                        {isLongValue ? (
+                                          <button
+                                            type="button"
+                                            className="block w-full truncate rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            aria-label={`Ver valor completo da coluna ${column}`}
+                                            title="Valor abreviado. Selecione para ver todas as informações."
+                                            onClick={() =>
+                                              setExpandedCell({ column, value })
+                                            }
+                                          >
+                                            {value}
+                                          </button>
+                                        ) : (
+                                          value
+                                        )}
+                                      </TableCell>
+                                    )
+                                  }
                                 )}
                               </TableRow>
                             )
@@ -505,6 +539,27 @@ export function DatabricksPreview({
           </div>
         </div>
       </div>
-    </main>
+      <Dialog
+        open={expandedCell !== null}
+        onOpenChange={(open) => {
+          if (!open) setExpandedCell(null)
+        }}
+      >
+        <DialogContent className="light max-h-[85svh] w-full overflow-hidden border-petrobras-green/20 bg-card sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-petrobras-blue">
+              Valor completo{expandedCell ? ` · ${expandedCell.column}` : ""}
+            </DialogTitle>
+            <DialogDescription>
+              O texto foi abreviado na tabela para manter cada registro em uma
+              linha.
+            </DialogDescription>
+          </DialogHeader>
+          <pre className="max-h-[60svh] overflow-auto rounded-lg border border-border bg-muted/40 p-4 font-mono text-sm leading-relaxed break-all whitespace-pre-wrap text-foreground">
+            {expandedCell?.value}
+          </pre>
+        </DialogContent>
+      </Dialog>
+    </div>
   )
 }

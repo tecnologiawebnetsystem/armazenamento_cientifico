@@ -46,7 +46,7 @@ def test_databricks_route_returns_records_for_analyst(monkeypatch):
 
     async def return_records(ritm=None):
         assert ritm == "RITM12345"
-        return {"ok": True, "columns": ["ID_CHAMADO_PAI"], "rows": [["RITM12345"]]}
+        return {"ok": True, "columns": ["IDENTIFICADOR_PAI"], "rows": [["RITM12345"]]}
 
     monkeypatch.setattr(controller, "get_databricks_records", return_records)
     app.dependency_overrides[get_current_user] = provide_analista
@@ -59,7 +59,7 @@ def test_databricks_route_returns_records_for_analyst(monkeypatch):
     assert response.status_code == 200
     assert response.json() == {
         "ok": True,
-        "columns": ["ID_CHAMADO_PAI"],
+        "columns": ["IDENTIFICADOR_PAI"],
         "rows": [["RITM12345"]],
         "sql": "",
     }
@@ -89,7 +89,7 @@ def test_databricks_query_route_returns_records_for_analyst(monkeypatch):
         assert sql == "SELECT * FROM `catalog_prd`.`itsm_consumo`.`vw_itsm_chamados` LIMIT 20"
         return {
             "ok": True,
-            "columns": ["ID_CHAMADO_PAI"],
+            "columns": ["IDENTIFICADOR_PAI"],
             "rows": [["RITM12345"]],
             "sql": sql,
         }
@@ -230,7 +230,7 @@ async def test_databricks_query_uses_backend_settings_and_parameterized_ritm(mon
             return Response(
                 {
                     "status": {"state": "SUCCEEDED"},
-                    "manifest": {"schema": {"columns": [{"name": "ID_CHAMADO_PAI"}]}},
+                    "manifest": {"schema": {"columns": [{"name": "IDENTIFICADOR_PAI"}]}},
                     "result": {"data_array": [["RITM12345"]]},
                 }
             )
@@ -240,7 +240,7 @@ async def test_databricks_query_uses_backend_settings_and_parameterized_ritm(mon
     result = await get_databricks_records("RITM12345")
 
     assert result["ok"] is True
-    assert result["columns"] == ["ID_CHAMADO_PAI"]
+    assert result["columns"] == ["IDENTIFICADOR_PAI"]
     assert result["rows"] == [["RITM12345"]]
     assert "WHERE" not in result["sql"]
     assert result["sql"].endswith("LIMIT 20")
@@ -248,7 +248,7 @@ async def test_databricks_query_uses_backend_settings_and_parameterized_ritm(mon
     statement_call = calls[1]
     assert statement_call[0] == "https://adb-123456789.azuredatabricks.net/api/2.0/sql/statements"
     assert (
-        "UPPER(TRIM(CAST(`ID_CHAMADO_PAI` AS STRING))) = UPPER(:ritm)"
+        "UPPER(TRIM(CAST(`IDENTIFICADOR_PAI` AS STRING))) = UPPER(:ritm)"
         in statement_call[1]["json"]["statement"]
     )
     assert "RITM12345" not in statement_call[1]["json"]["statement"]
@@ -267,21 +267,21 @@ def test_custom_select_is_rewritten_with_mandatory_n2_scope_and_parameters():
         "n2_codigo": "n2-code",
     }
     sql = (
-        "SELECT ID_CHAMADO_PAI, STATUS FROM `catalog_prd`.`itsm_consumo`.`vw_itsm_chamados`\n"
-        "WHERE ID_CHAMADO_PAI = 'RITM12345' AND STATUS IS NOT NULL\n"
-        "ORDER BY ID_CHAMADO_PAI DESC LIMIT 25"
+        "SELECT IDENTIFICADOR_PAI, STATUS FROM `catalog_prd`.`itsm_consumo`.`vw_itsm_chamados`\n"
+        "WHERE IDENTIFICADOR_PAI = 'RITM12345' AND STATUS IS NOT NULL\n"
+        "ORDER BY IDENTIFICADOR_PAI DESC LIMIT 25"
     )
 
     statement, parameters, display_sql = _build_safe_statement(config, sql, None)
 
     assert display_sql == sql
     assert statement.startswith(
-        "SELECT `ID_CHAMADO_PAI`, `STATUS` FROM `catalog_prd`.`itsm_consumo`.`vw_itsm_chamados`"
+        "SELECT `IDENTIFICADOR_PAI`, `STATUS` FROM `catalog_prd`.`itsm_consumo`.`vw_itsm_chamados`"
     )
     assert "`CAT_OPERACIONAL_N2_CODIGO` = :n2_codigo" in statement
-    assert "`ID_CHAMADO_PAI` = :filter_0" in statement
+    assert "`IDENTIFICADOR_PAI` = :filter_0" in statement
     assert "`STATUS` IS NOT NULL" in statement
-    assert statement.endswith("ORDER BY `ID_CHAMADO_PAI` DESC LIMIT 25")
+    assert statement.endswith("ORDER BY `IDENTIFICADOR_PAI` DESC LIMIT 25")
     assert parameters == [
         {"name": "n2_codigo", "value": "n2-code", "type": "STRING"},
         {"name": "filter_0", "value": "RITM12345", "type": "STRING"},
