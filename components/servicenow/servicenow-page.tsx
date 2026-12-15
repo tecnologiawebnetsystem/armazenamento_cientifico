@@ -295,7 +295,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
             </CardHeader>
             <CardContent className="p-3">
               <form onSubmit={searchRitm} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="flex min-w-0 flex-1 flex-col gap-2 sm:max-w-2xl">
                   <label htmlFor="ritm-number" className="text-xs font-medium">Número do RITM</label>
                   <Input id="ritm-number" name="ritmNumber" autoComplete="off" spellCheck={false} placeholder="Ex.: RITM0012345" value={ritmNumber} onChange={(event) => { setRitmNumber(event.target.value.toUpperCase()); if (queryMessage) setQueryMessage("") }} aria-describedby="ritm-help" aria-invalid={Boolean(queryMessage)} className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
                   <span id="ritm-help" className="text-xs leading-5 text-muted-foreground">Apenas o identificador é necessário; as demais informações vêm do RITM.</span>
