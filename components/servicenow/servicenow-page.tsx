@@ -358,13 +358,15 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
               <CardDescription className="text-xs">Use a busca manual somente para solicitações que não aparecem na fila. Os dados do chamado e dos acessos são carregados automaticamente.</CardDescription>
             </CardHeader>
             <CardContent className="p-3">
-              <form onSubmit={searchRitm} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <div className="flex min-w-0 flex-1 flex-col gap-2 sm:max-w-2xl">
+              <form onSubmit={searchRitm} className="flex flex-col gap-2">
+                <div className="flex min-w-0 flex-col gap-2">
                   <label htmlFor="ritm-number" className="text-xs font-medium">Número do RITM</label>
-                  <Input id="ritm-number" name="ritmNumber" autoComplete="off" spellCheck={false} placeholder="Ex.: RITM0012345" value={ritmNumber} onChange={(event) => { setRitmNumber(event.target.value.toUpperCase()); if (queryMessage) setQueryMessage("") }} aria-describedby={queryMessage ? "ritm-help ritm-query-message" : "ritm-help"} aria-invalid={queryMessage.startsWith("Informe um número de RITM válido")} className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Input id="ritm-number" name="ritmNumber" autoComplete="off" spellCheck={false} placeholder="Ex.: RITM0012345" value={ritmNumber} onChange={(event) => { setRitmNumber(event.target.value.toUpperCase()); if (queryMessage) setQueryMessage("") }} aria-describedby={queryMessage ? "ritm-help ritm-query-message" : "ritm-help"} aria-invalid={queryMessage.startsWith("Informe um número de RITM válido")} className="h-9 min-w-0 flex-1 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
+                    <Button type="submit" disabled={isSearching} className="h-9 rounded-lg px-4 font-semibold shadow-sm sm:min-w-36"><SearchIcon data-icon="inline-start" />{isSearching ? "Consultando…" : "Consultar RITM"}</Button>
+                  </div>
                   <span id="ritm-help" className="text-xs leading-5 text-muted-foreground">Apenas o identificador é necessário; as demais informações vêm do RITM.</span>
                 </div>
-                <Button type="submit" disabled={isSearching} className="h-9 rounded-lg px-4 font-semibold shadow-sm sm:min-w-36"><SearchIcon data-icon="inline-start" />{isSearching ? "Consultando…" : "Consultar RITM"}</Button>
               </form>
               {queryMessage ? <p id="ritm-query-message" role="alert" aria-live="polite" className="mt-4 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm leading-6 text-destructive">{queryMessage}</p> : null}
             </CardContent>
