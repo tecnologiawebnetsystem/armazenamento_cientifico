@@ -29,8 +29,8 @@ CONFIG_ENV_NAMES = {
     "schema": "DATABRICKS_SCHEMA_AIDA",
     "table": "DATABRICKS_TABLE_AIDA",
     "n2_codigo": "DATABRICKS_N2_CODIGO",
-    "client_id": "ENTRA_CLIENT_ID",
-    "client_secret": "ENTRA_CLIENT_SECRET",
+    "client_id": "DATABRICKS_CLIENT_ID",
+    "client_secret": "DATABRICKS_CLIENT_SECRET",
 }
 
 
@@ -43,8 +43,8 @@ def _configuration() -> dict[str, str]:
         "schema": settings.databricks_schema_aida.strip(),
         "table": settings.databricks_table_aida.strip(),
         "n2_codigo": settings.databricks_n2_codigo.strip(),
-        "client_id": settings.entra_client_id.strip(),
-        "client_secret": settings.entra_client_secret.strip(),
+        "client_id": settings.databricks_client_id_aida.strip(),
+        "client_secret": settings.databricks_client_secret_aida.strip(),
     }
     missing = [CONFIG_ENV_NAMES[key] for key, value in config.items() if not value]
     if missing:

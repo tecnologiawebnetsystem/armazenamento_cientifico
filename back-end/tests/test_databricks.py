@@ -65,7 +65,7 @@ def test_databricks_route_returns_records_for_analyst(monkeypatch):
 
 def test_databricks_missing_configuration_logs_only_missing_names(monkeypatch, caplog):
     monkeypatch.setattr(settings, "databricks_tenant_id_aida", "")
-    monkeypatch.setattr(settings, "entra_client_secret", "do-not-log-this-value")
+    monkeypatch.setattr(settings, "databricks_client_secret_aida", "do-not-log-this-value")
 
     with pytest.raises(HTTPException) as error:
         _configuration()
@@ -108,8 +108,8 @@ def test_databricks_invalid_hostname_reports_only_variable_name(monkeypatch, cap
     monkeypatch.setattr(settings, "databricks_schema_aida", "itsm_consumo")
     monkeypatch.setattr(settings, "databricks_table_aida", "vw_itsm_chamados")
     monkeypatch.setattr(settings, "databricks_n2_codigo", "n2-code")
-    monkeypatch.setattr(settings, "entra_client_id", "test-client-id")
-    monkeypatch.setattr(settings, "entra_client_secret", "test-client-secret")
+    monkeypatch.setattr(settings, "databricks_client_id_aida", "test-client-id")
+    monkeypatch.setattr(settings, "databricks_client_secret_aida", "test-client-secret")
 
     with pytest.raises(HTTPException) as error:
         _configuration()
@@ -140,8 +140,8 @@ async def test_databricks_query_uses_backend_settings_and_parameterized_ritm(mon
     monkeypatch.setattr(settings, "databricks_schema_aida", "itsm_consumo")
     monkeypatch.setattr(settings, "databricks_table_aida", "vw_itsm_chamados")
     monkeypatch.setattr(settings, "databricks_n2_codigo", "n2-code")
-    monkeypatch.setattr(settings, "entra_client_id", "test-client-id")
-    monkeypatch.setattr(settings, "entra_client_secret", "test-client-secret")
+    monkeypatch.setattr(settings, "databricks_client_id_aida", "test-client-id")
+    monkeypatch.setattr(settings, "databricks_client_secret_aida", "test-client-secret")
 
     class Response:
         status_code = 200

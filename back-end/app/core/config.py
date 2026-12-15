@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     servicenow_status_map_json: str = ""
     servicenow_timeout_seconds: float = Field(default=20, gt=0, le=60)
     databricks_tenant_id_aida: str = Field(default="", validation_alias="DATABRICKS_TENANT_ID_AIDA")
+    databricks_client_id_aida: str = Field(default="", validation_alias="DATABRICKS_CLIENT_ID")
+    databricks_client_secret_aida: str = Field(default="", validation_alias="DATABRICKS_CLIENT_SECRET")
     databricks_server_hostname_aida: str = Field(default="", validation_alias="DATABRICKS_SERVER_HOSTNAME_AIDA")
     databricks_http_path_aida: str = Field(default="", validation_alias="DATABRICKS_HTTP_PATH_AIDA")
     databricks_catalog_aida: str = Field(default="", validation_alias="DATABRICKS_CATALOG_AIDA")
