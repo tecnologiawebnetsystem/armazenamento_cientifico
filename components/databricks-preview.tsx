@@ -1,4 +1,12 @@
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import {
   Card,
   CardContent,
@@ -35,8 +43,10 @@ function entriesWithStableKeys<T>(values: T[], keyOf: (value: T) => string) {
 
 export function DatabricksPreview({
   result,
+  ritm,
 }: {
   result: DatabricksQueryResult
+  ritm: string
 }) {
   const columnEntries = result.ok
     ? entriesWithStableKeys(result.columns, (column) => column)
@@ -60,10 +70,7 @@ export function DatabricksPreview({
               Acesso ao Databricks
             </h1>
             <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-              Primeiros 10 registros de{" "}
-              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs break-all text-foreground">
-                dt0000_prd.itsm_consumo.vw_itsm_chamados_a
-              </code>
+              Chamados filtrados pelo código operacional N2 configurado.
             </p>
           </div>
           <Badge variant="outline" className="w-fit shrink-0">
@@ -71,12 +78,50 @@ export function DatabricksPreview({
           </Badge>
         </header>
 
+        <Card>
+          <CardHeader>
+            <CardTitle>Filtrar por RITM</CardTitle>
+            <CardDescription>
+              A busca compara o valor informado com ID_CHAMADO_PAI. O filtro do
+              código operacional N2 permanece aplicado.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form
+              method="get"
+              className="flex flex-col gap-4 sm:flex-row sm:items-end"
+            >
+              <FieldGroup className="flex-1">
+                <Field>
+                  <FieldLabel htmlFor="ritm">RITM:</FieldLabel>
+                  <Input
+                    id="ritm"
+                    name="ritm"
+                    type="search"
+                    maxLength={128}
+                    defaultValue={ritm}
+                    placeholder="Digite o RITM"
+                    autoComplete="off"
+                  />
+                  <FieldDescription>
+                    Deixe vazio para listar os primeiros 10 chamados do código
+                    N2 configurado.
+                  </FieldDescription>
+                </Field>
+              </FieldGroup>
+              <Button type="submit">Buscar</Button>
+            </form>
+          </CardContent>
+        </Card>
+
         {result.ok ? (
           <Card>
             <CardHeader>
               <CardTitle>Registros retornados</CardTitle>
               <CardDescription>
-                {result.rows.length} de até 10 registros exibidos.
+                {ritm
+                  ? `ID_CHAMADO_PAI = ${ritm}; ${result.rows.length} de até 10 resultados.`
+                  : `${result.rows.length} de até 10 registros do código N2 configurado.`}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -85,10 +130,16 @@ export function DatabricksPreview({
                   className="py-8 text-center text-sm text-muted-foreground"
                   role="status"
                 >
-                  A consulta foi executada, mas a tabela não retornou registros.
+                  Nenhum chamado foi encontrado para os filtros informados.
                 </p>
               ) : (
-                <Table aria-label="Primeiros 10 registros da tabela de chamados">
+                <Table
+                  aria-label={
+                    ritm
+                      ? `Chamados com ID_CHAMADO_PAI igual a ${ritm}`
+                      : "Chamados filtrados pelo código operacional N2"
+                  }
+                >
                   <TableHeader>
                     <TableRow>
                       {columnEntries.map(({ value: column, key }) => (

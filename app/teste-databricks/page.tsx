@@ -12,7 +12,11 @@ export const metadata: Metadata = {
 
 export const runtime = "nodejs"
 
-export default async function DatabricksTestPage() {
+export default async function DatabricksTestPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ritm?: string | string[] }>
+}) {
   const { user, accessDeniedReason } = await getBackendSessionResult()
   if (!user) {
     redirect(
@@ -26,7 +30,12 @@ export default async function DatabricksTestPage() {
     redirect("/forbidden")
   }
 
-  const result = await getFirstTenDatabricksRecords()
+  const params = await searchParams
+  const ritmParam = params.ritm
+  const ritm = typeof ritmParam === "string" ? ritmParam : ""
+  const result = Array.isArray(ritmParam)
+    ? { ok: false as const, error: "Informe apenas um valor para o campo RITM." }
+    : await getFirstTenDatabricksRecords(ritm)
 
-  return <DatabricksPreview result={result} />
+  return <DatabricksPreview result={result} ritm={ritm.slice(0, 128)} />
 }
