@@ -1,12 +1,13 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, InboxIcon, SearchIcon } from "lucide-react"
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, InboxIcon, LoaderCircleIcon, SearchIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { PendingServiceNowRitm } from "@/lib/servicenow"
 import { getServiceNowStatusClasses } from "@/components/servicenow/status-colors"
@@ -128,6 +129,39 @@ function parseFormFields(value: unknown): FormField[] {
   return fields
 }
 
+const pendingRitmColumnLabels = ["RITMs", "Status", "Atendente", "Solicitação", "Operacional", "Dt. Atualização", "Dt. Registro"] as const
+const pendingRitmSkeletonRows = ["ritm-loading-row-a", "ritm-loading-row-b", "ritm-loading-row-c", "ritm-loading-row-d", "ritm-loading-row-e", "ritm-loading-row-f"] as const
+const pendingRitmSkeletonWidths = [
+  ["w-24", "w-16", "w-36", "w-44", "w-40", "w-24", "w-24"],
+  ["w-24", "w-16", "w-40", "w-40", "w-44", "w-24", "w-24"],
+  ["w-24", "w-16", "w-32", "w-44", "w-36", "w-24", "w-24"],
+] as const
+
+function PendingRitmsSkeletonTable() {
+  return (
+    <div aria-busy="true" className="overflow-x-auto rounded-xl border border-petrobras-green/10">
+      <Table aria-hidden="true" className="min-w-[1200px] [&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5">
+        <TableHeader>
+          <TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5">
+            {pendingRitmColumnLabels.map((label) => <TableHead key={label}>{label}</TableHead>)}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {pendingRitmSkeletonRows.map((rowKey, rowIndex) => (
+            <TableRow key={rowKey} className="odd:bg-background even:bg-petrobras-green/5">
+              {pendingRitmColumnLabels.map((label, columnIndex) => (
+                <TableCell key={label}>
+                  <Skeleton className={`h-4 ${pendingRitmSkeletonWidths[rowIndex % pendingRitmSkeletonWidths.length][columnIndex]}`} />
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
 export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPageChange, onSelectRequest, isRefreshing, error }: PendingRitmsTableProps) {
   const [filter, setFilter] = useState("")
   const [selectedRequest, setSelectedRequest] = useState<PendingServiceNowRitm | null>(null)
@@ -156,6 +190,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
     [filteredManualRequest, filteredRequests],
   )
   const selectedFormFields = useMemo(() => parseFormFields(selectedRequest?.dados_formulario), [selectedRequest])
+  const isInitialLoading = isRefreshing && requests.length === 0 && !manualRequest
   const rowKeyOccurrences = new Map<string, number>()
 
   function selectRequest(request: PendingServiceNowRitm) {
@@ -174,7 +209,9 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
       <CardContent className="flex flex-col gap-3 p-3 sm:p-4">
         {error ? <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <Badge variant="secondary" className="w-fit">{visibleRequests.length} registro{visibleRequests.length === 1 ? "" : "s"} nesta página · até 15</Badge>
+          <Badge variant="secondary" className={isInitialLoading ? "w-fit gap-1.5" : "w-fit"} aria-live="polite">
+            {isInitialLoading ? <><LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin" />Carregando RITMs...</> : <>{visibleRequests.length} registro{visibleRequests.length === 1 ? "" : "s"} nesta página · até 15</>}
+          </Badge>
           <div className="flex w-full flex-col gap-2 sm:w-80">
             <label htmlFor="pending-ritm-filter" className="text-xs font-medium">{manualRequest ? "Filtrar por RITM" : "Filtrar nesta página"}</label>
             <div className="relative">
@@ -184,7 +221,16 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
           </div>
         </div>
 
-        {visibleRequests.length === 0 ? (
+        {isRefreshing && requests.length > 0 && !manualRequest ? (
+          <p role="status" className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+            <LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin text-primary" />
+            Atualizando a fila de RITMs...
+          </p>
+        ) : null}
+
+        {isInitialLoading ? (
+          <PendingRitmsSkeletonTable />
+        ) : visibleRequests.length === 0 ? (
           <Empty className="min-h-48 rounded-xl border border-dashed border-border/70">
             <EmptyHeader>
               <EmptyMedia variant="icon"><InboxIcon aria-hidden="true" /></EmptyMedia>
