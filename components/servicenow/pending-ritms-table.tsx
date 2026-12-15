@@ -124,11 +124,11 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredRequests.map((request) => {
+                {filteredRequests.map((request, index) => {
                   const ritmNumber = displayValue(request.IDENTIFICADOR_PAI)
-                  const isSelected = selectedRequest?.IDENTIFICADOR_PAI === request.IDENTIFICADOR_PAI
+                  const isSelected = selectedRequest === request
                   return (
-                    <TableRow key={ritmNumber} tabIndex={0} aria-selected={isSelected} onClick={() => setSelectedRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRequest(request) } }} className="cursor-pointer transition-colors hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
+                    <TableRow key={`${ritmNumber}-${index}`} tabIndex={0} aria-selected={isSelected} onClick={() => setSelectedRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRequest(request) } }} className="cursor-pointer transition-colors hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
                       <TableCell className="font-mono text-sm font-semibold">{ritmNumber}</TableCell>
                       <TableCell><Badge variant="outline">{displayValue(request.Status)}</Badge></TableCell>
                       <TableCell className="max-w-48 truncate text-sm" title={displayValue(request.Atendente)}>{displayValue(request.Atendente)}</TableCell>
