@@ -20,6 +20,7 @@ from app.db.session import disconnect, session_factory
 from app.modules.audit.module import router as audit_router
 from app.modules.audit.repository import ActivityLogRepository
 from app.modules.catalogs.module import router as catalogs_router
+from app.modules.databricks.module import router as databricks_router
 from app.modules.folders.module import router as folders_router
 from app.modules.platform.module import router as platform_router
 from app.modules.projects.module import router as projects_router
@@ -69,6 +70,7 @@ TAGS_METADATA = [
     {"name": "Folders", "description": "Consulta somente leitura das pastas vinculadas a área de rede."},
     {"name": "Dashboard", "description": "Indicadores executivos e visão consolidada do portfólio."},
     {"name": "Reports", "description": "Relatórios, exportações e filtros analíticos."},
+    {"name": "Databricks", "description": "Consultas somente leitura à origem Databricks."},
     {"name": "Directory", "description": "Usuários e catálogos disponíveis ao usuário autenticado."},
     {"name": "Security", "description": "Permissões, configurações e solicitações de acesso."},
     {"name": "Audit", "description": "Logs de auditoria e exportações administrativas."},
@@ -208,6 +210,7 @@ def create_app() -> FastAPI:
     application.include_router(email_auth_router)
 
     application.include_router(catalogs_router)
+    application.include_router(databricks_router)
     application.include_router(projects_router)
     application.include_router(folders_router)
     application.include_router(platform_router)
