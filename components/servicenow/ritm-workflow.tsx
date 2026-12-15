@@ -2,6 +2,7 @@ import { ActivityIcon, AlertTriangleIcon, CheckCircle2Icon, CircleDashedIcon } f
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
+import { getServiceNowStatusClasses } from "@/components/servicenow/status-colors"
 
 export type WorkflowStep = {
   label: string
@@ -35,13 +36,13 @@ export function RitmWorkflow({ steps }: { steps: WorkflowStep[] }) {
             const StepIcon = step.status === "Concluído" ? CheckCircle2Icon : step.status === "Falha" ? AlertTriangleIcon : step.status === "Em andamento" ? ActivityIcon : CircleDashedIcon
             return (
               <li key={step.label} className="flex min-w-0 items-start gap-3">
-                <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${step.status === "Concluído" ? "bg-primary/10 text-primary" : step.status === "Falha" ? "bg-destructive/10 text-destructive" : step.status === "Em andamento" ? "bg-petrobras-yellow/25 text-foreground" : "bg-muted text-muted-foreground"}`}>
+                <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${step.status === "Concluído" ? "bg-primary/10 text-primary" : step.status === "Falha" ? "bg-destructive/10 text-destructive" : step.status === "Em andamento" ? "bg-petrobras-blue/10 text-petrobras-blue" : step.status === "Pendente" ? "bg-warning/20 text-warning-foreground" : "bg-muted text-muted-foreground"}`}>
                   <StepIcon aria-hidden="true" className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold text-muted-foreground">Etapa {index + 1}</span>
-                    <Badge variant={getStatusVariant(step.status)} className="h-5 px-1.5 text-[10px]">{step.status}</Badge>
+                    <Badge variant={getStatusVariant(step.status)} className={`h-5 px-1.5 text-[10px] ${getServiceNowStatusClasses(step.status)}`}>{step.status}</Badge>
                   </div>
                   <p className="mt-1 text-sm font-semibold">{step.label}</p>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">{step.detail}</p>

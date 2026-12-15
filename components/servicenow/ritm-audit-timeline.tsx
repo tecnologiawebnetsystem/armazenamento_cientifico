@@ -2,6 +2,7 @@ import { ActivityIcon, ArrowDownToLineIcon, ArrowUpFromLineIcon, RefreshCwIcon, 
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import type { ServiceNowAuditEntry } from "@/lib/servicenow"
+import { getServiceNowStatusClasses } from "@/components/servicenow/status-colors"
 
 function formatTimestamp(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
@@ -29,13 +30,13 @@ export function RitmAuditTimeline({ events, title = "Linha do tempo do RITM", de
               const EventIcon = getEventIcon(event)
               return (
                 <li key={event.id} className="flex gap-3 border-l border-border pl-4 pb-4 last:border-l-0 last:pb-0">
-                  <span className={`-ml-[1.35rem] grid size-7 shrink-0 place-items-center rounded-full border bg-card ${event.status === "Falha" ? "border-destructive/30 text-destructive" : "border-primary/20 text-primary"}`}>
+                  <span className={`-ml-[1.35rem] grid size-7 shrink-0 place-items-center rounded-full border ${getServiceNowStatusClasses(event.status)}`}>
                     <EventIcon aria-hidden="true" className="size-3.5" />
                   </span>
                   <div className="min-w-0 flex-1 pb-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold">{event.title}</p>
-                      <Badge variant={event.status === "Falha" ? "destructive" : event.status === "Concluído" ? "secondary" : "outline"}>{event.status}</Badge>
+                      <Badge variant="outline" className={getServiceNowStatusClasses(event.status)}>{event.status}</Badge>
                     </div>
                     <p className="mt-1 text-sm leading-5 text-muted-foreground">{event.description}</p>
                     <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">

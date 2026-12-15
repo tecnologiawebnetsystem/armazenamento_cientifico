@@ -1,0 +1,19 @@
+export function getServiceNowStatusClasses(status: string) {
+  switch (status) {
+    case "Concluído":
+    case "Sucesso":
+      return "border-success/30 bg-success/10 text-success"
+    case "Falha":
+    case "Falha de integração":
+      return "border-destructive/25 bg-destructive/10 text-destructive"
+    case "Em processamento":
+    case "Processando":
+      return "border-petrobras-blue/25 bg-petrobras-blue/10 text-petrobras-blue"
+    case "Pendente":
+    case "Aberto":
+    case "Não encontrado":
+      return "border-warning/35 bg-warning/20 text-warning-foreground"
+    default:
+      return "border-border bg-muted text-muted-foreground"
+  }
+}

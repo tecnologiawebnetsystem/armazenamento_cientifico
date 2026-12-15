@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { ServiceNowAccessGroup, ServiceNowOperationRun } from "@/lib/servicenow"
+import { getServiceNowStatusClasses } from "@/components/servicenow/status-colors"
 
 type AccessOperationsTableProps = {
   groups: ServiceNowAccessGroup[]
@@ -63,9 +64,9 @@ export function AccessOperationsTable({ groups, runs, canProcess, autoSelectPend
   return (
     <>
       <Card id="operacoes-acesso" tabIndex={-1} className="scroll-mt-6 overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
-        <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="border-b border-petrobras-blue/10 bg-petrobras-blue/5 gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2 text-sm"><ShieldCheckIcon aria-hidden="true" className="size-4 text-primary" />Acessos por grupo</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-sm"><ShieldCheckIcon aria-hidden="true" className="size-4 text-petrobras-blue" />Acessos por grupo</CardTitle>
             <CardDescription className="text-xs">{autoSelectPending ? "Dados recuperados do RITM; grupos pendentes selecionados automaticamente. Revise e confirme para processar." : "Confira o acesso atual, o resultado esperado e a operação antes de processar em lote ou individualmente."}</CardDescription>
           </div>
           <Badge variant="outline" className="w-fit">{groups.length} grupos</Badge>
@@ -105,11 +106,11 @@ export function AccessOperationsTable({ groups, runs, canProcess, autoSelectPend
                           <p className="mt-1 text-xs text-muted-foreground">{group.members} pessoas · {group.permission}</p>
                         </TableCell>
                         <TableCell><Badge variant="outline">{currentAccess}</Badge></TableCell>
-                        <TableCell><Badge variant={isGrant ? "secondary" : "outline"}>{isGrant ? "Com acesso" : "Sem acesso"}</Badge></TableCell>
+                        <TableCell><Badge variant="outline" className={isGrant ? "border-success/25 bg-success/10 text-success" : "border-petrobras-blue/25 bg-petrobras-blue/10 text-petrobras-blue"}>{isGrant ? "Com acesso" : "Sem acesso"}</Badge></TableCell>
                         <TableCell><span className="inline-flex items-center gap-2 text-sm"><OperationIcon aria-hidden="true" className="size-4 text-primary" />{isGrant ? "Concessão" : "Revogação"}</span></TableCell>
                         <TableCell className="min-w-36">
                           <div className="flex flex-col items-start gap-1.5">
-                            <Badge variant={getStatusVariant(status)}>{status === "Processando" ? <LoaderCircleIcon aria-hidden="true" className="mr-1 size-3.5 animate-spin" /> : status === "Falha" ? <CircleAlertIcon aria-hidden="true" className="mr-1 size-3.5" /> : null}{status}</Badge>
+                            <Badge variant={getStatusVariant(status)} className={getServiceNowStatusClasses(status)}>{status === "Processando" ? <LoaderCircleIcon aria-hidden="true" className="mr-1 size-3.5 animate-spin" /> : status === "Falha" ? <CircleAlertIcon aria-hidden="true" className="mr-1 size-3.5" /> : null}{status}</Badge>
                             {run?.attempts ? <span className="text-[11px] text-muted-foreground">Tentativa {run.attempts}{run.failureCategory ? ` · ${run.failureCategory}` : ""}</span> : null}
                             {run?.message && status === "Falha" ? <span className="max-w-52 text-xs leading-5 text-destructive">{run.message}</span> : null}
                           </div>

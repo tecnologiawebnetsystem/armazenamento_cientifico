@@ -9,6 +9,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { PendingServiceNowRitm } from "@/lib/servicenow"
+import { getServiceNowStatusClasses } from "@/components/servicenow/status-colors"
 
 type PendingRitmsTableProps = {
   requests: PendingServiceNowRitm[]
@@ -109,9 +110,9 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
 
   return (
     <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
-      <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 px-4 py-3">
+      <CardHeader className="border-b border-petrobras-blue/10 bg-petrobras-blue/5 px-4 py-3">
         <CardTitle className="flex items-center gap-2 text-sm">
-          <InboxIcon aria-hidden="true" className="size-4 text-primary" />
+          <InboxIcon aria-hidden="true" className="size-4 text-petrobras-blue" />
           Fila de RITMs pendentes
         </CardTitle>
       </CardHeader>
@@ -142,7 +143,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
             <Table className="min-w-[1200px] [&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5 [&_td]:text-xs">
               <TableCaption className="sr-only">RITMs pendentes e o resultado da busca manual. Selecione uma linha para consultar os dados do formulário e as notas de trabalho.</TableCaption>
               <TableHeader>
-                <TableRow className="bg-petrobras-green/5 hover:bg-petrobras-green/5">
+                <TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5">
                   <TableHead>RITMs</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Atendente</TableHead>
@@ -162,7 +163,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
                   return (
                     <TableRow key={`${baseRowKey}-${occurrence}`} tabIndex={0} aria-selected={isSelected} onClick={() => selectRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectRequest(request) } }} className="cursor-pointer transition-colors odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
                       <TableCell className="font-mono font-semibold"><span className="inline-flex items-center gap-2"><span>{ritmNumber}</span>{request.origemConsultaManual ? <Badge variant="secondary" className="font-sans">Consulta manual</Badge> : null}</span></TableCell>
-                      <TableCell><Badge variant="outline">{displayValue(request.Status)}</Badge></TableCell>
+                      <TableCell><Badge variant="outline" className={getServiceNowStatusClasses(displayValue(request.Status))}>{displayValue(request.Status)}</Badge></TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.Atendente)}>{displayValue(request.Atendente)}</TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n2)}>{displayValue(request.cat_operacional_n2)}</TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n3)}>{displayValue(request.cat_operacional_n3)}</TableCell>
