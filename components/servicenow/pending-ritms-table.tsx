@@ -81,28 +81,51 @@ function formatFormValue(value: unknown) {
 
 function parseFormFields(value: unknown): FormField[] {
   let parsedValue = value
-  if (typeof value === "string") {
+  for (let depth = 0; depth < 3 && typeof parsedValue === "string"; depth += 1) {
     try {
-      parsedValue = JSON.parse(value)
+      parsedValue = JSON.parse(parsedValue)
     } catch {
       return []
     }
   }
 
-  const items = Array.isArray(parsedValue) ? parsedValue : isRecord(parsedValue) ? [parsedValue] : []
-  return items.flatMap((item, index) => {
-    if (!isRecord(item)) return []
+  const fields: FormField[] = []
+  const visited = new WeakSet<object>()
 
-    const fields = Object.fromEntries(Object.entries(item).map(([key, fieldValue]) => [key.toLocaleLowerCase("en-US"), fieldValue]))
-    const label = fields.label
-    if (label === null || label === undefined || String(label).trim() === "") return []
+  function collectFields(item: unknown) {
+    if (typeof item === "string") {
+      try {
+        collectFields(JSON.parse(item))
+      } catch {
+        return
+      }
+      return
+    }
+    if (Array.isArray(item)) {
+      item.forEach(collectFields)
+      return
+    }
+    if (!isRecord(item) || visited.has(item)) return
+    visited.add(item)
 
-    return [{
-      key: `${index}-${String(label)}`,
-      label: String(label).trim(),
-      display: formatFormValue(fields.display),
-    }]
-  })
+    const properties = Object.fromEntries(Object.entries(item).map(([key, fieldValue]) => [key.toLocaleLowerCase("en-US"), fieldValue]))
+    if (Object.hasOwn(properties, "label") && Object.hasOwn(properties, "display")) {
+      const label = properties.label
+      if (label !== null && label !== undefined && String(label).trim() !== "") {
+        fields.push({
+          key: `${fields.length}-${String(label)}`,
+          label: String(label).trim(),
+          display: formatFormValue(properties.display),
+        })
+      }
+      return
+    }
+
+    Object.values(item).forEach(collectFields)
+  }
+
+  collectFields(parsedValue)
+  return fields
 }
 
 export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPageChange, onSelectRequest, isRefreshing, error }: PendingRitmsTableProps) {
