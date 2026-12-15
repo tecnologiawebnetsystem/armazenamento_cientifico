@@ -316,7 +316,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
               <CardDescription className="text-xs">Use a busca manual somente para solicitações que não aparecem na fila. Os dados do chamado e dos acessos são carregados automaticamente.</CardDescription>
             </CardHeader>
             <CardContent className="p-3">
-              <form onSubmit={searchRitm} className="flex flex-col gap-2">
+              <form onSubmit={searchRitm} className="flex w-full flex-col gap-2 sm:max-w-4xl">
                 <div className="flex min-w-0 flex-col gap-2">
                   <label htmlFor="ritm-number" className="text-xs font-medium">Número do RITM</label>
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
