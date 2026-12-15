@@ -109,13 +109,13 @@
 }
 
 [data-admin-navigation="true"] {
-    --sidebar: var(--card);
+    --sidebar: color-mix(in oklch, var(--petrobras-green) 8%, var(--card));
     --sidebar-foreground: var(--foreground);
     --sidebar-primary: var(--petrobras-green);
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: color-mix(in oklch, var(--petrobras-green) 9%, var(--card));
+    --sidebar-accent: color-mix(in oklch, var(--petrobras-green) 16%, var(--card));
     --sidebar-accent-foreground: var(--petrobras-green);
-    --sidebar-border: color-mix(in oklch, var(--petrobras-green) 16%, var(--border));
+    --sidebar-border: color-mix(in oklch, var(--petrobras-green) 22%, var(--border));
     --sidebar-ring: var(--petrobras-green);
 }
 
@@ -244,6 +244,16 @@
   .app-content h2,
   .app-content h3 {
     color: var(--petrobras-blue) !important;
+  }
+  .sigac-admin-hero .sigac-admin-hero__eyebrow {
+    color: var(--petrobras-yellow) !important;
+  }
+  .sigac-admin-hero .sigac-admin-hero__title {
+    color: var(--sidebar-foreground) !important;
+    text-shadow: none !important;
+  }
+  .sigac-admin-hero .sigac-admin-hero__description {
+    color: color-mix(in oklch, var(--sidebar-foreground) 88%, transparent) !important;
   }
   ::selection {
     background: color-mix(in oklch, var(--petrobras-green) 28%, transparent);
@@ -416,6 +426,12 @@
 
   .sigac-surface:hover {
     border-color: color-mix(in oklch, var(--petrobras-green) 22%, var(--border));
+  }
+
+  .sigac-admin-hero {
+    border-color: color-mix(in oklch, var(--petrobras-blue) 34%, var(--border));
+    background: linear-gradient(112deg, var(--petrobras-blue) 0%, color-mix(in oklch, var(--petrobras-blue) 76%, var(--petrobras-green)) 55%, color-mix(in oklch, var(--petrobras-green) 74%, var(--petrobras-blue)) 100%);
+    box-shadow: 0 12px 32px color-mix(in oklch, var(--petrobras-blue) 20%, transparent);
   }
 
   .sigac-section-header {

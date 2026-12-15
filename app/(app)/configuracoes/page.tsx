@@ -7,6 +7,7 @@ export default function ConfiguracoesPage() {
       <PageHeader
         eyebrow="Administração"
         title="Configurações"
+        variant="administrative"
         description="Gerencie perfis, permissões e parâmetros operacionais em um só lugar."
       />
 

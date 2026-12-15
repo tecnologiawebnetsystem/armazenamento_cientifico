@@ -180,7 +180,7 @@ export function AppSidebar() {
                                   <ChevronDownIcon aria-hidden className={`size-3.5 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
                                 </button>
                                 {isExpanded ? <div id={`configuration-group-${configGroup.label}`}>
-                                  <div className="px-2 pb-1 text-[10px] leading-4 text-sidebar-foreground/45">{configGroup.description}</div>
+                                  <div className={`px-2 pb-1 text-[10px] leading-4 ${isAdmin ? "text-sidebar-foreground/85" : "text-sidebar-foreground/45"}`}>{configGroup.description}</div>
                                   <ul>
                                     {configGroup.items.map((submenu) => {
                                       const href = `/configuracoes?tabela=${submenu.key}`
