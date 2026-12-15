@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useRef, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import useSWR from "swr"
 import { ActivityIcon, ArrowRightIcon, CheckCircle2Icon, Clock3Icon, FolderKeyIcon, HistoryIcon, SearchIcon, ShieldCheckIcon, TriangleAlertIcon, UsersRoundIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -37,6 +37,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
   const [pendingRitmsPage, setPendingRitmsPage] = useState(1)
   const [manualRitmRow, setManualRitmRow] = useState<PendingServiceNowRitm | null>(null)
   const [manualSearchRevision, setManualSearchRevision] = useState(0)
+  const pendingRitmsGridRef = useRef<HTMLDivElement>(null)
   const [queryLogs, setQueryLogs] = useState<ServiceNowQueryLog[]>([])
   const [persistedAuditEvents, setPersistedAuditEvents] = useState<ServiceNowAuditEntry[]>([])
   const [isLoadingLogs, setIsLoadingLogs] = useState(false)
@@ -106,11 +107,11 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     () => gateway.listPendingRitms(pendingRitmsPage),
     { revalidateOnFocus: false, keepPreviousData: true },
   )
-  const manualRequestInGrid = useMemo(() => {
-    if (!manualRitmRow) return null
-    const alreadyInQueue = pendingRitms.items.some((item) => String(item.IDENTIFICADOR_PAI ?? "").trim().toUpperCase() === manualRitmRow.IDENTIFICADOR_PAI.toUpperCase())
-    return alreadyInQueue ? null : manualRitmRow
-  }, [manualRitmRow, pendingRitms.items])
+  useEffect(() => {
+    if (manualRitmRow) {
+      pendingRitmsGridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    }
+  }, [manualRitmRow])
 
   function recordAuditEvent(input: Omit<ServiceNowAuditEntry, "id" | "timestamp" | "actor">) {
     setAuditEvents((current) => [{ ...input, id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timestamp: new Date().toISOString(), actor: "Sessão atual" }, ...current])
@@ -324,7 +325,9 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
             </CardContent>
           </Card>
 
-          <PendingRitmsTable key={manualSearchRevision} requests={pendingRitms.items} manualRequest={manualRequestInGrid} page={pendingRitms.page} hasNext={pendingRitms.hasNext} onPageChange={setPendingRitmsPage} onSelectRequest={handlePendingRitmSelection} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
+          <div ref={pendingRitmsGridRef}>
+            <PendingRitmsTable key={manualSearchRevision} requests={manualRitmRow ? [] : pendingRitms.items} manualRequest={manualRitmRow} page={pendingRitms.page} hasNext={manualRitmRow ? false : pendingRitms.hasNext} onPageChange={setPendingRitmsPage} onSelectRequest={handlePendingRitmSelection} isRefreshing={manualRitmRow ? false : isLoadingPendingRitms} error={manualRitmRow ? "" : pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
+          </div>
 
           {activeRitm ? <div id="ritm-details" tabIndex={-1} role="region" aria-label={`Detalhes do ${activeRitm.ritmNumber}`} className="flex scroll-mt-6 flex-col gap-4 outline-none" aria-live="polite">
             <section aria-label="Resumo do RITM" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
