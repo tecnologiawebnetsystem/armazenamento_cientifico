@@ -190,11 +190,6 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     await loadRitmDetails(ritmNumber)
   }
 
-  function openRitmFromQueue(number: string) {
-    setActiveTab("consulta")
-    void loadRitmDetails(number, true)
-  }
-
   async function loadQueryLogs() {
     setIsLoadingLogs(true)
     setHistoryError("")
@@ -325,8 +320,6 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
         </TabsList>
 
         <TabsContent value="consulta" className="flex flex-col gap-3">
-          <PendingRitmsTable requests={pendingRitms.items} page={pendingRitms.page} hasNext={pendingRitms.hasNext} onPageChange={setPendingRitmsPage} onOpenRitm={openRitmFromQueue} onRefresh={() => void refreshPendingRitms()} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
-
           <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
             <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 gap-1 px-4 py-3">
               <CardTitle className="flex items-center gap-2 text-sm"><span className="grid size-7 place-items-center rounded-lg bg-petrobras-green/10 text-primary"><SearchIcon aria-hidden="true" className="size-4" /></span>Buscar RITM por número</CardTitle>
@@ -345,6 +338,8 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
               {queryEvidenceError ? <p role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm leading-6 text-destructive">{queryEvidenceError}</p> : null}
             </CardContent>
           </Card>
+
+          <PendingRitmsTable requests={pendingRitms.items} page={pendingRitms.page} hasNext={pendingRitms.hasNext} onPageChange={setPendingRitmsPage} onRefresh={() => void refreshPendingRitms()} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
 
           {activeRitm ? <div id="ritm-details" tabIndex={-1} role="region" aria-label={`Detalhes do ${activeRitm.ritmNumber}`} className="flex scroll-mt-6 flex-col gap-4 outline-none" aria-live="polite">
             <section aria-label="Resumo do RITM" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

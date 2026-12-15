@@ -1,11 +1,10 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, EyeIcon, InboxIcon, PlayCircleIcon, RefreshCwIcon, SearchIcon } from "lucide-react"
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, InboxIcon, RefreshCwIcon, SearchIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -16,13 +15,10 @@ type PendingRitmsTableProps = {
   page: number
   hasNext: boolean
   onPageChange: (page: number) => void
-  onOpenRitm: (ritmNumber: string) => void
   onRefresh: () => void
   isRefreshing: boolean
   error?: string
 }
-
-type ExpandedJson = { title: string; value: unknown } | null
 
 function displayValue(value: unknown) {
   if (value === null || value === undefined || value === "") return "—"
@@ -57,18 +53,9 @@ function prettyJson(value: unknown) {
   }
 }
 
-function JsonCell({ title, value, onExpand }: { title: string; value: unknown; onExpand: (item: ExpandedJson) => void }) {
-  if (value === null || value === undefined || value === "") return <span className="text-muted-foreground">—</span>
-  return (
-    <Button variant="outline" size="sm" className="h-8" onClick={() => onExpand({ title, value })}>
-      <EyeIcon data-icon="inline-start" />Ver dados
-    </Button>
-  )
-}
-
-export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onOpenRitm, onRefresh, isRefreshing, error }: PendingRitmsTableProps) {
+export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRefresh, isRefreshing, error }: PendingRitmsTableProps) {
   const [filter, setFilter] = useState("")
-  const [expandedJson, setExpandedJson] = useState<ExpandedJson>(null)
+  const [selectedRequest, setSelectedRequest] = useState<PendingServiceNowRitm | null>(null)
   const filteredRequests = useMemo(() => {
     const normalizedFilter = filter.trim().toLocaleLowerCase("pt-BR")
     if (!normalizedFilter) return requests
@@ -120,30 +107,28 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onOpe
           </Empty>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-petrobras-green/10">
-            <Table className="min-w-[1500px] [&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5">
-              <TableCaption className="sr-only">RITMs pendentes da tabela SIGAC-AIDA, com até 15 registros por página.</TableCaption>
+            <Table className="min-w-[1200px] [&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5">
+              <TableCaption className="sr-only">RITMs pendentes. Selecione uma linha para consultar os dados do formulário e as notas de trabalho.</TableCaption>
               <TableHeader>
                 <TableRow className="bg-petrobras-green/5 hover:bg-petrobras-green/5">
-                  <TableHead>RITM</TableHead>
+                  <TableHead>IDENTIFICADOR_PAI</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Atendente</TableHead>
-                  <TableHead>Categoria N2</TableHead>
-                  <TableHead>Categoria N3</TableHead>
-                  <TableHead>Mesa de atendimento</TableHead>
-                  <TableHead>Motivo do cancelamento</TableHead>
-                  <TableHead>Impacto</TableHead>
-                  <TableHead>Atualizado em</TableHead>
-                  <TableHead>Registrado em</TableHead>
-                  <TableHead>Dados do formulário</TableHead>
-                  <TableHead>Notas de trabalho</TableHead>
-                  <TableHead className="text-right">Ação</TableHead>
+                  <TableHead>cat_operacional_n2</TableHead>
+                  <TableHead>cat_operacional_n3</TableHead>
+                  <TableHead>mesa_atendimento</TableHead>
+                  <TableHead>motivo_cancelamento</TableHead>
+                  <TableHead>impacto</TableHead>
+                  <TableHead>data_atualizacao</TableHead>
+                  <TableHead>data_registro</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredRequests.map((request) => {
                   const ritmNumber = displayValue(request.IDENTIFICADOR_PAI)
+                  const isSelected = selectedRequest?.IDENTIFICADOR_PAI === request.IDENTIFICADOR_PAI
                   return (
-                    <TableRow key={ritmNumber} className="transition-colors hover:bg-petrobras-yellow/10">
+                    <TableRow key={ritmNumber} tabIndex={0} aria-selected={isSelected} onClick={() => setSelectedRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRequest(request) } }} className="cursor-pointer transition-colors hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
                       <TableCell className="font-mono text-sm font-semibold">{ritmNumber}</TableCell>
                       <TableCell><Badge variant="outline">{displayValue(request.Status)}</Badge></TableCell>
                       <TableCell className="max-w-48 truncate text-sm" title={displayValue(request.Atendente)}>{displayValue(request.Atendente)}</TableCell>
@@ -154,13 +139,6 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onOpe
                       <TableCell className="text-sm">{displayValue(request.impacto)}</TableCell>
                       <TableCell className="min-w-40"><span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_atualizacao)}</span></TableCell>
                       <TableCell className="min-w-40"><span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_registro)}</span></TableCell>
-                      <TableCell><JsonCell title="Dados do formulário" value={request.dados_formulario} onExpand={setExpandedJson} /></TableCell>
-                      <TableCell><JsonCell title="Notas de trabalho" value={request.notas_de_trabalho} onExpand={setExpandedJson} /></TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="outline" size="sm" onClick={() => onOpenRitm(ritmNumber)} aria-label={`Iniciar atendimento do ${ritmNumber}`} disabled={!/^RITM\d{5,}$/i.test(ritmNumber)}>
-                          <PlayCircleIcon data-icon="inline-start" />Atender
-                        </Button>
-                      </TableCell>
                     </TableRow>
                   )
                 })}
@@ -168,6 +146,19 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onOpe
             </Table>
           </div>
         )}
+
+        {selectedRequest ? (
+          <section aria-label={`Detalhes do ${displayValue(selectedRequest.IDENTIFICADOR_PAI)}`} className="grid gap-3 border-t border-border/70 pt-4 lg:grid-cols-2">
+            <div className="min-w-0 rounded-xl border border-petrobras-green/10 bg-background p-3">
+              <h3 className="text-sm font-semibold">Dados do formulário</h3>
+              <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-3 font-mono text-xs leading-5">{prettyJson(selectedRequest.dados_formulario)}</pre>
+            </div>
+            <div className="min-w-0 rounded-xl border border-petrobras-green/10 bg-background p-3">
+              <h3 className="text-sm font-semibold">Notas de trabalho</h3>
+              <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-3 font-mono text-xs leading-5">{prettyJson(selectedRequest.notas_de_trabalho)}</pre>
+            </div>
+          </section>
+        ) : null}
 
         <div className="flex flex-col gap-2 border-t border-border/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground" aria-live="polite">Página {page} · exibindo no máximo 15 RITMs</p>
@@ -181,16 +172,6 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onOpe
           </nav>
         </div>
       </CardContent>
-
-      <Dialog open={expandedJson !== null} onOpenChange={(open) => { if (!open) setExpandedJson(null) }}>
-        <DialogContent className="max-h-[85svh] w-full overflow-hidden border-petrobras-green/20 bg-card sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-petrobras-blue">{expandedJson?.title ?? "Dados do RITM"}</DialogTitle>
-            <DialogDescription>Conteúdo estruturado retornado pela tabela SIGAC-AIDA.</DialogDescription>
-          </DialogHeader>
-          <pre className="max-h-[60svh] overflow-auto rounded-lg border border-border bg-muted/40 p-4 font-mono text-xs leading-6 whitespace-pre-wrap break-words">{expandedJson ? prettyJson(expandedJson.value) : ""}</pre>
-        </DialogContent>
-      </Dialog>
     </Card>
   )
 }
