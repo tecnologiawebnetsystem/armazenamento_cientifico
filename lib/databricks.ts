@@ -42,12 +42,12 @@ type DatabricksConfig = {
 
 function getDatabricksConfig(): DatabricksConfig {
   const config = {
-    tenantId: process.env.DATABRICKS_TENANT_ID_AINDA?.trim() ?? "",
-    hostname: process.env.DATABRICKS_SERVER_HOSTNAME_AINDA?.trim() ?? "",
-    httpPath: process.env.DATABRICKS_HTTP_PATH_AINDA?.trim() ?? "",
-    catalog: process.env.DATABRICKS_CATALOG_AINDA?.trim() ?? "",
-    schema: process.env.DATABRICKS_SCHEMA_AINDA?.trim() ?? "",
-    table: process.env.DATABRICKS_TABLE_AINDA?.trim() ?? "",
+    tenantId: process.env.DATABRICKS_TENANT_ID_AIDA?.trim() ?? "",
+    hostname: process.env.DATABRICKS_SERVER_HOSTNAME_AIDA?.trim() ?? "",
+    httpPath: process.env.DATABRICKS_HTTP_PATH_AIDA?.trim() ?? "",
+    catalog: process.env.DATABRICKS_CATALOG_AIDA?.trim() ?? "",
+    schema: process.env.DATABRICKS_SCHEMA_AIDA?.trim() ?? "",
+    table: process.env.DATABRICKS_TABLE_AIDA?.trim() ?? "",
   }
   const missing = Object.entries(config)
     .filter(([, value]) => !value)
@@ -55,7 +55,7 @@ function getDatabricksConfig(): DatabricksConfig {
 
   if (missing.length > 0) {
     throw new DatabricksQueryError(
-      "Configure as seis variáveis DATABRICKS_*_AINDA nas variáveis de ambiente do projeto."
+      "Configure as seis variáveis DATABRICKS_*_AIDA nas variáveis de ambiente do projeto."
     )
   }
 
@@ -72,7 +72,7 @@ function getDatabricksConfig(): DatabricksConfig {
     )
   ) {
     throw new DatabricksQueryError(
-      "Uma ou mais configurações do Databricks AINDA têm formato inválido. Confira tenant, hostname, HTTP path, catálogo, schema e tabela."
+      "Uma ou mais configurações do Databricks AIDA têm formato inválido. Confira tenant, hostname, HTTP path, catálogo, schema e tabela."
     )
   }
 
