@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import * as React from "react"
 import { mergeProps } from "@base-ui/react/merge-props"
@@ -155,11 +155,13 @@ function Sidebar({
   className,
   children,
   dir,
+  "data-admin-navigation": adminNavigation,
   ...props
 }: React.ComponentProps<"div"> & {
   side?: "left" | "right"
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
+  "data-admin-navigation"?: string
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
 
@@ -167,6 +169,7 @@ function Sidebar({
     return (
       <div
         data-slot="sidebar"
+        data-admin-navigation={adminNavigation}
         className={cn(
           "flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground",
           className
@@ -186,6 +189,7 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
+          data-admin-navigation={adminNavigation}
           className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground dark:bg-black dark:text-white [&>button]:hidden"
           style={
             {
@@ -227,6 +231,7 @@ function Sidebar({
       />
       <div
         data-slot="sidebar-container"
+        data-admin-navigation={adminNavigation}
         data-side={side}
         className={cn(
           "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",

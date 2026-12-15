@@ -116,6 +116,7 @@ export function AppSidebar() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const { menus, permissions, role } = usePermissions()
+  const isAdmin = role === "admin"
   const activeResource = searchParams.get("tabela")
   const allowedConfigurationGroups = configurationGroups.filter((group) => permissions.includes(group.permission))
   const initialGroup = configurationGroups.find((group) => group.items.some((item) => item.key === activeResource))?.label ?? configurationGroups[0].label
@@ -132,14 +133,14 @@ export function AppSidebar() {
   }
 
   return (
-    <Sidebar collapsible="icon" className="border-sidebar-border/55 bg-sidebar shadow-[8px_0_28px_color-mix(in_oklch,var(--sidebar)_24%,transparent)] transition-[width] duration-200 md:flex">
+    <Sidebar data-admin-navigation={isAdmin ? "true" : undefined} collapsible="icon" className="border-sidebar-border/55 bg-sidebar shadow-[8px_0_28px_color-mix(in_oklch,var(--sidebar)_24%,transparent)] transition-[width] duration-200 md:flex">
       <SidebarHeader className="gap-0 p-0">
         <div className="h-1 w-full bg-gradient-to-r from-sidebar-primary via-petrobras-yellow to-sidebar-primary" />
         <SidebarMenu className="p-3">
           <SidebarMenuItem>
-            <div className="flex items-center gap-2 px-3 pb-2 text-[10px] font-semibold tracking-[0.18em] text-sidebar-foreground/50 uppercase group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+            <div className={`flex items-center gap-2 px-3 pb-2 text-[10px] font-semibold tracking-[0.18em] uppercase group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 ${isAdmin ? "text-foreground/75" : "text-sidebar-foreground/50"}`}>
               <span className="size-1.5 rounded-full bg-sidebar-primary shadow-[0_0_8px_var(--sidebar-primary)]" aria-hidden="true" />
-              <span className="group-data-[collapsible=icon]:hidden">Ambiente corporativo</span>
+              <span className="group-data-[collapsible=icon]:hidden">{isAdmin ? "Painel administrativo" : "Ambiente corporativo"}</span>
             </div>
           </SidebarMenuItem>
           <SidebarMenuItem>
@@ -163,7 +164,7 @@ export function AppSidebar() {
                   return (
                     <SidebarMenuItem key={item.url} className="relative">
                       {isActive ? <span aria-hidden className="absolute top-1/2 left-0 h-6 w-0.5 -translate-y-1/2 rounded-r-full bg-sidebar-primary shadow-[0_0_8px_color-mix(in_oklch,var(--sidebar-primary)_55%,transparent)] group-data-[collapsible=icon]:hidden" /> : null}
-                      <SidebarMenuButton render={<Link href={item.url} />} isActive={isActive} tooltip={item.title} className="h-10 gap-3 rounded-lg px-3 text-[13px] font-medium text-sidebar-foreground transition-colors duration-200 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/70 data-active:bg-sidebar-accent data-active:font-semibold data-active:text-sidebar-foreground data-active:shadow-[inset_3px_0_0_var(--sidebar-primary)] [&_svg]:text-sidebar-foreground data-active:[&_svg]:text-sidebar-foreground">
+                      <SidebarMenuButton render={<Link href={item.url} />} isActive={isActive} tooltip={item.title} className={`h-10 gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-sidebar-ring/70 ${isAdmin ? "text-foreground hover:bg-sidebar-accent hover:text-petrobras-green data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground data-active:font-semibold data-active:shadow-[inset_3px_0_0_var(--petrobras-yellow)] [&_svg]:text-petrobras-green data-active:[&_svg]:text-sidebar-primary-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground data-active:bg-sidebar-accent data-active:font-semibold data-active:text-sidebar-foreground data-active:shadow-[inset_3px_0_0_var(--sidebar-primary)] [&_svg]:text-sidebar-foreground data-active:[&_svg]:text-sidebar-foreground"}`}>
                         <item.icon />
                         <span className="truncate">{item.title}</span>
                       </SidebarMenuButton>
@@ -186,7 +187,7 @@ export function AppSidebar() {
                                       const submenuActive = pathname === "/configuracoes" && searchParams.get("tabela") === submenu.key
                                       return (
                                         <SidebarMenuSubItem key={submenu.key}>
-                                          <SidebarMenuSubButton render={<Link href={href} />} isActive={submenuActive} className="h-8 rounded-md text-xs text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground data-active:bg-sidebar-accent data-active:font-semibold data-active:text-sidebar-foreground data-active:shadow-[inset_2px_0_0_var(--sidebar-primary)]">
+                                          <SidebarMenuSubButton render={<Link href={href} />} isActive={submenuActive} className={`h-8 rounded-md text-xs transition-colors ${isAdmin ? "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-petrobras-green data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:shadow-[inset_2px_0_0_var(--petrobras-yellow)]" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground data-active:bg-sidebar-accent data-active:font-semibold data-active:text-sidebar-foreground data-active:shadow-[inset_2px_0_0_var(--sidebar-primary)]"}`}>
                                             <span className="truncate">{submenu.label}</span>
                                           </SidebarMenuSubButton>
                                         </SidebarMenuSubItem>
