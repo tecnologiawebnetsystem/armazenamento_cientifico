@@ -20,8 +20,8 @@ import { RitmValidationChecklist, type RitmValidationCheck } from "@/components/
 import { RitmWorkflow, type WorkflowStep } from "@/components/servicenow/ritm-workflow"
 import { ApiError, recordAuditEvent as persistAuditEvent } from "@/lib/api-client"
 import { serviceNowGateway, type PendingServiceNowRitm, type ServiceNowAuditEntry, type ServiceNowGateway, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm } from "@/lib/servicenow"
+import { getServiceNowStatusClasses } from "@/components/servicenow/status-colors"
 
-const statusVariant = (status: ServiceNowRitm["status"]) => status === "Concluído" ? "secondary" as const : status === "Falha" ? "destructive" as const : "outline" as const
 
 function formatTimestamp(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
@@ -288,6 +288,11 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
           : { title: "Atendimento concluído", description: "O RITM e os grupos estão concluídos. Consulte a trilha para revisar as atividades.", label: "Ver auditoria", icon: CheckCircle2Icon }
 
   const NextActionIcon = nextAction.icon
+  const nextActionTone = failedGroupCount > 0 || ticketStatus === "Falha"
+    ? "failure"
+    : ticketStatus === "Concluído"
+      ? "success"
+      : "warning"
 
   return (
     <PageLayout className="w-full min-w-0 gap-3 pb-2">
@@ -332,17 +337,17 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
           {activeRitm ? <div id="ritm-details" tabIndex={-1} role="region" aria-label={`Detalhes do ${activeRitm.ritmNumber}`} className="flex scroll-mt-6 flex-col gap-4 outline-none" aria-live="polite">
             <section aria-label="Resumo do RITM" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <Card className="rounded-xl border-petrobras-green/15 py-2 shadow-[var(--sigac-shadow-surface)]"><CardContent className="flex items-start justify-between gap-2 px-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">RITM</p><p className="mt-2 font-mono text-base font-semibold">{activeRitm.ritmNumber}</p><p className="mt-1 text-xs text-muted-foreground">Solicitação {activeRitm.requestNumber}</p></div><span className="rounded-lg bg-primary/10 p-2 text-primary"><FolderKeyIcon aria-hidden="true" className="size-5" /></span></CardContent></Card>
-              <Card className="rounded-xl border-petrobras-green/15 py-2 shadow-[var(--sigac-shadow-surface)]"><CardContent className="flex items-start justify-between gap-2 px-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status do chamado</p><Badge variant={statusVariant(ticketStatus)} className="mt-2">{ticketStatus}</Badge><p className="mt-2 text-xs text-muted-foreground">Aberto por {activeRitm.requestedBy}</p></div><span className="rounded-lg bg-petrobras-yellow/20 p-2 text-foreground"><ActivityIcon aria-hidden="true" className="size-5" /></span></CardContent></Card>
+              <Card className="rounded-xl border-petrobras-green/15 py-2 shadow-[var(--sigac-shadow-surface)]"><CardContent className="flex items-start justify-between gap-2 px-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status do chamado</p><Badge variant="outline" className={`mt-2 ${getServiceNowStatusClasses(ticketStatus)}`}>{ticketStatus}</Badge><p className="mt-2 text-xs text-muted-foreground">Aberto por {activeRitm.requestedBy}</p></div><span className="rounded-lg bg-petrobras-yellow/20 p-2 text-foreground"><ActivityIcon aria-hidden="true" className="size-5" /></span></CardContent></Card>
               <Card className="rounded-xl border-petrobras-green/15 py-2 shadow-[var(--sigac-shadow-surface)]"><CardContent className="flex items-start justify-between gap-2 px-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Área de rede</p><p className="mt-2 font-semibold leading-5">{activeRitm.networkArea.name}</p><p className="mt-1 text-xs text-muted-foreground">{activeRitm.networkArea.responsibleArea}</p></div><span className="rounded-lg bg-primary/10 p-2 text-primary"><ShieldCheckIcon aria-hidden="true" className="size-5" /></span></CardContent></Card>
               <Card className="rounded-xl border-petrobras-green/15 py-2 shadow-[var(--sigac-shadow-surface)]"><CardContent className="flex items-start justify-between gap-2 px-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Ações pendentes</p><p className="mt-2 font-mono text-xl font-semibold tabular-nums">{pendingOperationCount}</p><p className="mt-1 text-xs text-muted-foreground">{failedGroupCount ? `${failedGroupCount} falha(s) para revisar` : "Grupos para processar"}</p></div><span className="rounded-lg bg-petrobras-yellow/20 p-2 text-foreground"><Clock3Icon aria-hidden="true" className="size-5" /></span></CardContent></Card>
             </section>
 
             <RitmWorkflow steps={workflowSteps} />
 
-            <Card className={`rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)] ${failedGroupCount || !validationPassed ? "border-destructive/30 bg-destructive/[0.03]" : "bg-primary/[0.03]"}`}>
+            <Card className={`rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)] ${nextActionTone === "failure" ? "border-destructive/30 bg-destructive/[0.03]" : nextActionTone === "success" ? "border-success/25 bg-success/[0.03]" : "border-warning/35 bg-warning/[0.04]"}`}>
               <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-3">
-                  <span className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg ${failedGroupCount || !validationPassed ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}`}><NextActionIcon aria-hidden="true" className="size-5" /></span>
+                  <span className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg ${nextActionTone === "failure" ? "bg-destructive/10 text-destructive" : nextActionTone === "success" ? "bg-success/10 text-success" : "bg-warning/20 text-warning-foreground"}`}><NextActionIcon aria-hidden="true" className="size-5" /></span>
                   <div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Próxima ação recomendada</p><h2 className="mt-1 text-base font-semibold text-balance">{nextAction.title}</h2><p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">{nextAction.description}</p></div>
                 </div>
                 <Button variant={failedGroupCount || !validationPassed ? "outline" : "default"} className="shrink-0" onClick={handleNextAction}>{nextAction.label}<ArrowRightIcon data-icon="inline-end" /></Button>
@@ -380,7 +385,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
 
         <TabsContent value="historico" className="flex flex-col gap-3">
           <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
-            <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 gap-1 px-4 py-3"><CardTitle className="flex items-center gap-2 text-base"><HistoryIcon aria-hidden="true" className="size-4 text-primary" />Histórico de atividades</CardTitle><CardDescription>Registro somente para consulta das pesquisas, seleções e ações realizadas no ServiceNow.</CardDescription></CardHeader>
+            <CardHeader className="border-b border-petrobras-blue/10 bg-petrobras-blue/5 gap-1 px-4 py-3"><CardTitle className="flex items-center gap-2 text-base"><HistoryIcon aria-hidden="true" className="size-4 text-petrobras-blue" />Histórico de atividades</CardTitle><CardDescription>Registro somente para consulta das pesquisas, seleções e ações realizadas no ServiceNow.</CardDescription></CardHeader>
             <CardContent className="flex flex-col gap-4 p-4">
               <div className="flex max-w-xl flex-col gap-2"><label htmlFor="history-ritm-filter" className="text-sm font-medium">Filtrar por RITM</label><Input id="history-ritm-filter" value={historyRitmFilter} onChange={(event) => setHistoryRitmFilter(event.target.value.toUpperCase())} placeholder="Ex.: RITM0012345" className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" /></div>
               {isLoadingLogs ? <p role="status" className="py-2 text-sm text-muted-foreground">Carregando histórico…</p> : null}
