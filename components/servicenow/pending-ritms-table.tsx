@@ -30,12 +30,22 @@ function displayValue(value: unknown) {
   }
 }
 
+function hasRitmNumber(request: PendingServiceNowRitm) {
+  const value = request.IDENTIFICADOR_PAI
+  return value !== null && value !== undefined && String(value).trim() !== ""
+}
+
 function formatRequestDate(value: unknown) {
   const text = displayValue(value)
   if (text === "—") return text
   const date = new Date(text)
   if (Number.isNaN(date.getTime())) return text
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(date)
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date)
 }
 
 function prettyJson(value: unknown) {
@@ -56,10 +66,11 @@ function prettyJson(value: unknown) {
 export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRefresh, isRefreshing, error }: PendingRitmsTableProps) {
   const [filter, setFilter] = useState("")
   const [selectedRequest, setSelectedRequest] = useState<PendingServiceNowRitm | null>(null)
+  const requestsWithRitmNumber = useMemo(() => requests.filter(hasRitmNumber), [requests])
   const filteredRequests = useMemo(() => {
     const normalizedFilter = filter.trim().toLocaleLowerCase("pt-BR")
-    if (!normalizedFilter) return requests
-    return requests.filter((request) => [
+    if (!normalizedFilter) return requestsWithRitmNumber
+    return requestsWithRitmNumber.filter((request) => [
       request.IDENTIFICADOR_PAI,
       request.Status,
       request.Atendente,
@@ -67,7 +78,7 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
       request.cat_operacional_n3,
       request.mesa_atendimento,
     ].some((value) => displayValue(value).toLocaleLowerCase("pt-BR").includes(normalizedFilter)))
-  }, [filter, requests])
+  }, [filter, requestsWithRitmNumber])
 
   return (
     <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
@@ -86,7 +97,7 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
       <CardContent className="flex flex-col gap-3 p-3 sm:p-4">
         {error ? <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <Badge variant="secondary" className="w-fit">{requests.length} registro{requests.length === 1 ? "" : "s"} nesta página · até 15</Badge>
+          <Badge variant="secondary" className="w-fit">{requestsWithRitmNumber.length} registro{requestsWithRitmNumber.length === 1 ? "" : "s"} nesta página · até 15</Badge>
           <div className="flex w-full flex-col gap-2 sm:w-80">
             <label htmlFor="pending-ritm-filter" className="text-xs font-medium">Filtrar nesta página</label>
             <div className="relative">
@@ -107,7 +118,7 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
           </Empty>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-petrobras-green/10">
-            <Table className="min-w-[1200px] [&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5">
+            <Table className="min-w-[1200px] [&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5 [&_td]:text-xs">
               <TableCaption className="sr-only">RITMs pendentes. Selecione uma linha para consultar os dados do formulário e as notas de trabalho.</TableCaption>
               <TableHeader>
                 <TableRow className="bg-petrobras-green/5 hover:bg-petrobras-green/5">
@@ -124,21 +135,21 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredRequests.map((request, index) => {
+                {filteredRequests.map((request) => {
                   const ritmNumber = displayValue(request.IDENTIFICADOR_PAI)
                   const isSelected = selectedRequest === request
                   return (
-                    <TableRow key={`${ritmNumber}-${index}`} tabIndex={0} aria-selected={isSelected} onClick={() => setSelectedRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRequest(request) } }} className="cursor-pointer transition-colors hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
-                      <TableCell className="font-mono text-sm font-semibold">{ritmNumber}</TableCell>
+                    <TableRow key={ritmNumber} tabIndex={0} aria-selected={isSelected} onClick={() => setSelectedRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRequest(request) } }} className="cursor-pointer transition-colors hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
+                      <TableCell className="font-mono font-semibold">{ritmNumber}</TableCell>
                       <TableCell><Badge variant="outline">{displayValue(request.Status)}</Badge></TableCell>
-                      <TableCell className="max-w-48 truncate text-sm" title={displayValue(request.Atendente)}>{displayValue(request.Atendente)}</TableCell>
-                      <TableCell className="max-w-48 truncate text-sm" title={displayValue(request.cat_operacional_n2)}>{displayValue(request.cat_operacional_n2)}</TableCell>
-                      <TableCell className="max-w-48 truncate text-sm" title={displayValue(request.cat_operacional_n3)}>{displayValue(request.cat_operacional_n3)}</TableCell>
-                      <TableCell className="max-w-48 truncate text-sm" title={displayValue(request.mesa_atendimento)}>{displayValue(request.mesa_atendimento)}</TableCell>
-                      <TableCell className="max-w-48 truncate text-sm" title={displayValue(request.motivo_cancelamento)}>{displayValue(request.motivo_cancelamento)}</TableCell>
-                      <TableCell className="text-sm">{displayValue(request.impacto)}</TableCell>
-                      <TableCell className="min-w-40"><span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_atualizacao)}</span></TableCell>
-                      <TableCell className="min-w-40"><span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_registro)}</span></TableCell>
+                      <TableCell className="max-w-48 truncate" title={displayValue(request.Atendente)}>{displayValue(request.Atendente)}</TableCell>
+                      <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n2)}>{displayValue(request.cat_operacional_n2)}</TableCell>
+                      <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n3)}>{displayValue(request.cat_operacional_n3)}</TableCell>
+                      <TableCell className="max-w-48 truncate" title={displayValue(request.mesa_atendimento)}>{displayValue(request.mesa_atendimento)}</TableCell>
+                      <TableCell className="max-w-48 truncate" title={displayValue(request.motivo_cancelamento)}>{displayValue(request.motivo_cancelamento)}</TableCell>
+                      <TableCell>{displayValue(request.impacto)}</TableCell>
+                      <TableCell className="min-w-40"><span className="inline-flex items-center gap-1.5 text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_atualizacao)}</span></TableCell>
+                      <TableCell className="min-w-40"><span className="inline-flex items-center gap-1.5 text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_registro)}</span></TableCell>
                     </TableRow>
                   )
                 })}
