@@ -1,10 +1,10 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, InboxIcon, RefreshCwIcon, SearchIcon } from "lucide-react"
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, InboxIcon, SearchIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -15,7 +15,6 @@ type PendingRitmsTableProps = {
   page: number
   hasNext: boolean
   onPageChange: (page: number) => void
-  onRefresh: () => void
   isRefreshing: boolean
   error?: string
 }
@@ -33,6 +32,15 @@ function displayValue(value: unknown) {
 function hasRitmNumber(request: PendingServiceNowRitm) {
   const value = request.IDENTIFICADOR_PAI
   return value !== null && value !== undefined && String(value).trim() !== ""
+}
+
+function getRequestFingerprint(request: PendingServiceNowRitm) {
+  const serializedRequest = JSON.stringify(request)
+  let hash = 2166136261
+  for (let index = 0; index < serializedRequest.length; index += 1) {
+    hash = Math.imul(hash ^ serializedRequest.charCodeAt(index), 16777619)
+  }
+  return (hash >>> 0).toString(36)
 }
 
 function formatRequestDate(value: unknown) {
@@ -63,7 +71,7 @@ function prettyJson(value: unknown) {
   }
 }
 
-export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRefresh, isRefreshing, error }: PendingRitmsTableProps) {
+export function PendingRitmsTable({ requests, page, hasNext, onPageChange, isRefreshing, error }: PendingRitmsTableProps) {
   const [filter, setFilter] = useState("")
   const [selectedRequest, setSelectedRequest] = useState<PendingServiceNowRitm | null>(null)
   const requestsWithRitmNumber = useMemo(() => requests.filter(hasRitmNumber), [requests])
@@ -79,20 +87,15 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
       request.mesa_atendimento,
     ].some((value) => displayValue(value).toLocaleLowerCase("pt-BR").includes(normalizedFilter)))
   }, [filter, requestsWithRitmNumber])
+  const rowKeyOccurrences = new Map<string, number>()
 
   return (
     <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
-      <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <InboxIcon aria-hidden="true" className="size-4 text-primary" />
-            Fila de RITMs pendentes
-          </CardTitle>
-          <CardDescription>Registros SIGAC-AIDA pendentes, ordenados pela data de registro mais recente.</CardDescription>
-        </div>
-        <Button variant="outline" size="sm" onClick={onRefresh} disabled={isRefreshing}>
-          <RefreshCwIcon data-icon="inline-start" className={isRefreshing ? "animate-spin" : undefined} />Atualizar fila
-        </Button>
+      <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 px-4 py-3">
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <InboxIcon aria-hidden="true" className="size-4 text-primary" />
+          Fila de RITMs pendentes
+        </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 p-3 sm:p-4">
         {error ? <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
@@ -122,7 +125,7 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
               <TableCaption className="sr-only">RITMs pendentes. Selecione uma linha para consultar os dados do formulário e as notas de trabalho.</TableCaption>
               <TableHeader>
                 <TableRow className="bg-petrobras-green/5 hover:bg-petrobras-green/5">
-                  <TableHead>********</TableHead>
+                  <TableHead>RITMs</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Atendente</TableHead>
                   <TableHead>Solicitação</TableHead>
@@ -137,9 +140,12 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
               <TableBody>
                 {filteredRequests.map((request) => {
                   const ritmNumber = displayValue(request.IDENTIFICADOR_PAI)
+                  const baseRowKey = `${ritmNumber}-${getRequestFingerprint(request)}`
+                  const occurrence = rowKeyOccurrences.get(baseRowKey) ?? 0
+                  rowKeyOccurrences.set(baseRowKey, occurrence + 1)
                   const isSelected = selectedRequest === request
                   return (
-                    <TableRow key={ritmNumber} tabIndex={0} aria-selected={isSelected} onClick={() => setSelectedRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRequest(request) } }} className="cursor-pointer transition-colors hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
+                    <TableRow key={`${baseRowKey}-${occurrence}`} tabIndex={0} aria-selected={isSelected} onClick={() => setSelectedRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRequest(request) } }} className="cursor-pointer transition-colors odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
                       <TableCell className="font-mono font-semibold">{ritmNumber}</TableCell>
                       <TableCell><Badge variant="outline">{displayValue(request.Status)}</Badge></TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.Atendente)}>{displayValue(request.Atendente)}</TableCell>

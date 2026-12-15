@@ -87,7 +87,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     .filter((event, index, events) => events.findIndex((candidate) => candidate.id === event.id) === index)
     .filter((event) => event.ritmNumber.toLowerCase().includes(historyRitmFilter.trim().toLowerCase())), [auditEvents, persistedAuditEvents, historyRitmFilter])
 
-  const { data: pendingRitms = { items: [], page: pendingRitmsPage, limit: 15 as const, hasNext: false }, error: pendingRitmsError, isValidating: isLoadingPendingRitms, mutate: refreshPendingRitms } = useSWR(
+  const { data: pendingRitms = { items: [], page: pendingRitmsPage, limit: 15 as const, hasNext: false }, error: pendingRitmsError, isValidating: isLoadingPendingRitms } = useSWR(
     ["servicenow", "pending-ritms", pendingRitmsPage],
     () => gateway.listPendingRitms(pendingRitmsPage),
     { revalidateOnFocus: false, keepPreviousData: true },
@@ -306,7 +306,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
             </CardContent>
           </Card>
 
-          <PendingRitmsTable requests={pendingRitms.items} page={pendingRitms.page} hasNext={pendingRitms.hasNext} onPageChange={setPendingRitmsPage} onRefresh={() => void refreshPendingRitms()} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
+          <PendingRitmsTable requests={pendingRitms.items} page={pendingRitms.page} hasNext={pendingRitms.hasNext} onPageChange={setPendingRitmsPage} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
 
           {activeRitm ? <div id="ritm-details" tabIndex={-1} role="region" aria-label={`Detalhes do ${activeRitm.ritmNumber}`} className="flex scroll-mt-6 flex-col gap-4 outline-none" aria-live="polite">
             <section aria-label="Resumo do RITM" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
