@@ -20,6 +20,7 @@ from app.modules.catalogs.models import (
     ResponsibleArea,
 )
 from app.modules.folders.models import Folder
+from app.modules.servicenow.models import ServiceNowQueryLog
 from app.modules.projects.models import (
     Project,
     ProjectAccessGroup,
@@ -51,6 +52,7 @@ __all__ = [
     "ReportField",
     "ReportType",
     "ResponsibleArea",
+    "ServiceNowQueryLog",
     "User",
     "UserSession",
 ]
