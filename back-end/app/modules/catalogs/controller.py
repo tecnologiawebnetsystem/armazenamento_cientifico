@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import CurrentUser, require_capabilities
 from app.core.authorization import require_capability
+from app.core.config import settings
 from app.db.session import get_session
 
 from .repository import CatalogsRepository
@@ -46,6 +47,19 @@ async def catalogs(service: Service, _: Annotated[dict, Depends(require_capabili
 async def configurations(resource: str, service: Service, user: CurrentUser):
     require_configuration_access(user, resource)
     return await service.configurations(resource)
+
+
+@router.get("/configuration-parameters/audit-folder")
+async def audit_folder_parameter(user: CurrentUser):
+    require_capability(user, "configure_parameters")
+    environment = settings.environment.strip().lower()
+    source = "local" if environment in {"development", "dev", "local"} else "aws"
+    return {
+        "name": "AUDIT_FOLDER",
+        "value": settings.audit_folder or None,
+        "environment": environment,
+        "source": source,
+    }
 
 
 @router.post("/configurations/{resource}")

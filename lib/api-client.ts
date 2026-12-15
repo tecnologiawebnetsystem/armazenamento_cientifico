@@ -260,6 +260,15 @@ export type ConfigurationResource =
   | "report_fields"
   | "dashboard_cards"
 export type ConfigurationRow = Record<string, unknown> & { id?: string }
+export type AuditFolderParameter = {
+  name: "AUDIT_FOLDER"
+  value: string | null
+  environment: string
+  source: "local" | "aws"
+}
+export function getAuditFolderParameter() {
+  return request<AuditFolderParameter>("/api/configuration-parameters/audit-folder")
+}
 export function getConfigurations(resource: ConfigurationResource) {
   return request<ConfigurationRow[]>(`/api/configurations/${resource}`)
 }

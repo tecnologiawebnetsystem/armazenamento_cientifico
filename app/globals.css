@@ -108,6 +108,17 @@
     --sidebar-ring: #fdbb30;
 }
 
+[data-admin-navigation="true"] {
+    --sidebar: var(--card);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--petrobras-green);
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: color-mix(in oklch, var(--petrobras-green) 9%, var(--card));
+    --sidebar-accent-foreground: var(--petrobras-green);
+    --sidebar-border: color-mix(in oklch, var(--petrobras-green) 16%, var(--border));
+    --sidebar-ring: var(--petrobras-green);
+}
+
 .sigac-page-title {
     color: var(--primary);
     text-shadow: var(--sigac-title-shadow);
@@ -174,6 +185,22 @@
 .dark [data-sidebar="sidebar"] [data-sidebar="header"],
 .dark [data-sidebar="sidebar"] [data-sidebar="footer"] {
     color: #ffffff;
+}
+
+.dark [data-admin-navigation="true"] [data-slot="sidebar-inner"] {
+    background-color: var(--sidebar) !important;
+    color: var(--sidebar-foreground) !important;
+}
+
+.dark [data-admin-navigation="true"] [data-sidebar="menu-button"],
+.dark [data-admin-navigation="true"] [data-sidebar="group-label"],
+.dark [data-admin-navigation="true"] [data-sidebar="header"],
+.dark [data-admin-navigation="true"] [data-sidebar="footer"] {
+    color: var(--sidebar-foreground) !important;
+}
+
+.dark [data-admin-navigation="true"] [data-sidebar="menu-button"][data-active="true"] {
+    color: var(--sidebar-primary-foreground) !important;
 }
 
 /* O login permanece claro mesmo quando a preferência persistida do navegador é escura. */

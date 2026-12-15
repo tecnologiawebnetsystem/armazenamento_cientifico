@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { createConfiguration, deleteConfiguration, getConfigurations, updateConfiguration, type ConfigurationResource, type ConfigurationRow } from "@/lib/api-client"
+import { ParametersPanel } from "@/components/configuration/parameters-panel"
 
 type Field = { key: string; label: string; type?: "boolean" | "number" }
 type ResourceConfig = { label: string; group: string; key: string[]; fields: Field[] }
@@ -52,8 +53,8 @@ const formatValue = (value: unknown) => typeof value === "boolean" ? (value ? "A
 
 export function ConfigurationPanel() {
   const searchParams = useSearchParams()
-  const requestedResource = searchParams.get("tabela") as ConfigurationResource | null
-  const [resource, setResource] = useState<ConfigurationResource>(() => requestedResource && resourceList.includes(requestedResource) ? requestedResource : "menus")
+  const requestedResource = searchParams.get("tabela")
+  const [resource, setResource] = useState<ConfigurationResource>(() => requestedResource && resourceList.includes(requestedResource as ConfigurationResource) ? requestedResource as ConfigurationResource : "menus")
   const [rows, setRows] = useState<ConfigurationRow[]>([])
   const [search, setSearch] = useState("")
   const [editor, setEditor] = useState<{ row?: ConfigurationRow; values: Record<string, string> } | null>(null)
@@ -63,12 +64,12 @@ export function ConfigurationPanel() {
   const load = useCallback(async (next: ConfigurationResource = resource) => { setLoading(true); try { setRows(await getConfigurations(next)) } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível carregar os registros") } finally { setLoading(false) } }, [resource])
   // A troca de recurso precisa sincronizar a tabela com a API na montagem e nas mudanças de seleção.
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { if (requestedResource !== "parameters") void load() }, [load, requestedResource])
   useEffect(() => {
-    if (requestedResource && resourceList.includes(requestedResource) && requestedResource !== resource) {
+    if (requestedResource && requestedResource !== "parameters" && resourceList.includes(requestedResource as ConfigurationResource) && requestedResource !== resource) {
       // A URL é a fonte de verdade quando o usuário navega pelos submenus.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setResource(requestedResource)
+      setResource(requestedResource as ConfigurationResource)
       setSearch("")
     }
   }, [requestedResource, resource])
@@ -78,6 +79,8 @@ export function ConfigurationPanel() {
   const serialize = (values: Record<string, string>) => Object.fromEntries(config.fields.map(({ key, type }) => [key, type === "boolean" ? values[key] === "true" : type === "number" ? Number(values[key] || 0) : values[key]]))
   async function save() { if (!editor) return; try { const data = serialize(editor.values); if (editor.row) await updateConfiguration(resource, config.key.map((key) => String(editor.row?.[key] ?? "")).join("|"), data); else await createConfiguration(resource, data); toast.success("Registro salvo com sucesso"); setEditor(null); await load() } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível salvar") } }
   async function remove(row: ConfigurationRow) { if (!window.confirm(`Excluir ${config.label.toLowerCase()}?`)) return; try { await deleteConfiguration(resource, config.key.map((key) => String(row[key] ?? "")).join("|")); toast.success("Registro excluído"); await load() } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível excluir") } }
+
+  if (requestedResource === "parameters") return <ParametersPanel />
 
   return <div className="flex flex-col gap-5">
     <Card className="overflow-hidden border-primary/20 shadow-[0_8px_30px_color-mix(in_oklch,var(--primary)_7%,transparent)]"><CardHeader className="border-b border-primary/15 bg-gradient-to-r from-primary/[0.06] via-background to-accent/[0.08] pb-4"><div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between"><div><div className="mb-2 flex flex-wrap items-center gap-2"><Badge className="bg-primary/10 text-primary hover:bg-primary/15">{config.group}</Badge><span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Configurações</span></div><CardTitle className="text-primary">{config.label}</CardTitle><CardDescription className="mt-1 max-w-2xl">{resourceDescriptions[resource]}</CardDescription><p className="mt-2 text-xs text-muted-foreground">{rows.length} registros · {activeRows.length} ativos</p></div><Button onClick={() => openEditor()}><PlusIcon data-icon="inline-start" />Criar registro</Button></div><div className="mt-4 flex items-center gap-3 rounded-lg border bg-background px-3"><SearchIcon className="size-4 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Filtrar ${config.label.toLowerCase()}...`} className="border-0 bg-transparent shadow-none focus-visible:ring-0" /><Badge variant="secondary">{filteredRows.length}</Badge></div></CardHeader><CardContent className="p-0">{loading ? <p className="p-12 text-center text-sm text-muted-foreground">Carregando registros...</p> : filteredRows.length === 0 ? <div className="flex flex-col items-center gap-3 px-6 py-14 text-center"><div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground"><SearchIcon className="size-5" /></div><div><p className="font-medium">{search ? "Nenhum resultado encontrado" : `Ainda não há ${config.label.toLowerCase()}`}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">{search ? "Tente outro termo ou limpe a busca." : resourceDescriptions[resource]}</p></div>{search ? <Button variant="outline" size="sm" onClick={() => setSearch("")}>Limpar busca</Button> : <Button size="sm" onClick={() => openEditor()}><PlusIcon data-icon="inline-start" />Criar primeiro registro</Button>}</div> : <div className="overflow-x-auto"><Table><TableHeader><TableRow>{config.fields.slice(0, 5).map((field) => <TableHead key={field.key}>{field.label}</TableHead>)}<TableHead className="text-right">Ações</TableHead></TableRow></TableHeader><TableBody>{filteredRows.map((row, index) => <TableRow key={config.key.map((key) => String(row[key] ?? index)).join("-")}>{config.fields.slice(0, 5).map((field) => <TableCell key={field.key} className="max-w-56 truncate">{formatValue(row[field.key])}</TableCell>)}<TableCell><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" aria-label="Visualizar registro" onClick={() => setViewing(row)}><EyeIcon /></Button><Button variant="ghost" size="icon" aria-label="Editar registro" onClick={() => openEditor(row)}><PencilIcon /></Button><Button variant="ghost" size="icon" aria-label="Excluir registro" onClick={() => void remove(row)}><Trash2Icon /></Button></div></TableCell></TableRow>)}</TableBody></Table></div>}</CardContent></Card>
