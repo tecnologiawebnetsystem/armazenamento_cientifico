@@ -18,6 +18,7 @@ type PendingRitmsTableProps = {
   isRefreshing: boolean
   error?: string
   manualRequest?: PendingServiceNowRitm | null
+  onSelectRequest?: (request: PendingServiceNowRitm) => void
 }
 
 function displayValue(value: unknown) {
@@ -72,7 +73,7 @@ function prettyJson(value: unknown) {
   }
 }
 
-export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPageChange, isRefreshing, error }: PendingRitmsTableProps) {
+export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPageChange, onSelectRequest, isRefreshing, error }: PendingRitmsTableProps) {
   const [filter, setFilter] = useState("")
   const [selectedRequest, setSelectedRequest] = useState<PendingServiceNowRitm | null>(null)
   const requestsWithRitmNumber = useMemo(() => requests.filter(hasRitmNumber), [requests])
@@ -102,6 +103,11 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
     [filteredManualRequest, filteredRequests],
   )
   const rowKeyOccurrences = new Map<string, number>()
+
+  function selectRequest(request: PendingServiceNowRitm) {
+    setSelectedRequest(request)
+    onSelectRequest?.(request)
+  }
 
   return (
     <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
@@ -159,7 +165,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
                   rowKeyOccurrences.set(baseRowKey, occurrence + 1)
                   const isSelected = selectedRequest === request
                   return (
-                    <TableRow key={`${baseRowKey}-${occurrence}`} tabIndex={0} aria-selected={isSelected} onClick={() => setSelectedRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRequest(request) } }} className="cursor-pointer transition-colors odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
+                    <TableRow key={`${baseRowKey}-${occurrence}`} tabIndex={0} aria-selected={isSelected} onClick={() => selectRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectRequest(request) } }} className="cursor-pointer transition-colors odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
                       <TableCell className="font-mono font-semibold"><span className="inline-flex items-center gap-2"><span>{ritmNumber}</span>{request.origemConsultaManual ? <Badge variant="secondary" className="font-sans">Consulta manual</Badge> : null}</span></TableCell>
                       <TableCell><Badge variant="outline">{displayValue(request.Status)}</Badge></TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.Atendente)}>{displayValue(request.Atendente)}</TableCell>
@@ -178,7 +184,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
           </div>
         )}
 
-        {selectedRequest ? (
+        {selectedRequest && !selectedRequest.origemConsultaManual ? (
           <section aria-label={`Detalhes do ${displayValue(selectedRequest.IDENTIFICADOR_PAI)}`} className="grid gap-3 border-t border-border/70 pt-4 lg:grid-cols-2">
             <div className="min-w-0 rounded-xl border border-petrobras-green/10 bg-background p-3">
               <h3 className="text-sm font-semibold">Dados do formulário</h3>

@@ -10,8 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PageHeader, PageLayout } from "@/components/shared/page-layout"
 import { AccessOperationsTable } from "@/components/servicenow/access-operations-table"
@@ -19,7 +18,7 @@ import { PendingRitmsTable } from "@/components/servicenow/pending-ritms-table"
 import { RitmAuditTimeline } from "@/components/servicenow/ritm-audit-timeline"
 import { RitmValidationChecklist, type RitmValidationCheck } from "@/components/servicenow/ritm-validation-checklist"
 import { RitmWorkflow, type WorkflowStep } from "@/components/servicenow/ritm-workflow"
-import { ApiError } from "@/lib/api-client"
+import { ApiError, recordAuditEvent as persistAuditEvent } from "@/lib/api-client"
 import { serviceNowGateway, type PendingServiceNowRitm, type ServiceNowAuditEntry, type ServiceNowGateway, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm, validateServiceNowRitmPayload } from "@/lib/servicenow"
 
 const statusVariant = (status: ServiceNowRitm["status"]) => status === "Concluído" ? "secondary" as const : status === "Falha" ? "destructive" as const : "outline" as const
@@ -54,19 +53,20 @@ function toManualPendingRitm(request: ServiceNowRitm): PendingServiceNowRitm {
 export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: ServiceNowGateway } = {}) {
   const [ritmNumber, setRitmNumber] = useState("")
   const [activeRitm, setActiveRitm] = useState<ServiceNowRitm | null>(null)
+  const [manualRitmDetails, setManualRitmDetails] = useState<ServiceNowRitm | null>(null)
   const [isSearching, setIsSearching] = useState(false)
   const [autoStartedFromQueue, setAutoStartedFromQueue] = useState(false)
   const [queryMessage, setQueryMessage] = useState("")
   const [activeTab, setActiveTab] = useState("consulta")
   const [pendingRitmsPage, setPendingRitmsPage] = useState(1)
   const [manualRitmRow, setManualRitmRow] = useState<PendingServiceNowRitm | null>(null)
+  const [manualSearchRevision, setManualSearchRevision] = useState(0)
   const [queryLogs, setQueryLogs] = useState<ServiceNowQueryLog[]>([])
   const [persistedAuditEvents, setPersistedAuditEvents] = useState<ServiceNowAuditEntry[]>([])
   const [isLoadingLogs, setIsLoadingLogs] = useState(false)
   const [historyLoaded, setHistoryLoaded] = useState(false)
   const [historyError, setHistoryError] = useState("")
   const [historyRitmFilter, setHistoryRitmFilter] = useState("")
-  const [historyStatusFilter, setHistoryStatusFilter] = useState<ServiceNowQueryLog["status"] | "Todos">("Todos")
   const [operationRuns, setOperationRuns] = useState<Record<string, ServiceNowOperationRun>>({})
   const [auditEvents, setAuditEvents] = useState<ServiceNowAuditEntry[]>([])
   const [ticketStatus, setTicketStatus] = useState<ServiceNowRitm["status"]>("Aberto")
@@ -101,15 +101,29 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     { label: "Chamado atualizado", detail: ticketStatus === "Concluído" ? "Status do RITM atualizado." : allGroupsComplete ? "A atualização está liberada." : "Disponível após concluir todos os grupos.", status: ticketStatus === "Concluído" ? "Concluído" : ticketStatus === "Falha" ? "Falha" : allGroupsComplete ? "Em andamento" : "Pendente" },
   ] : []
 
-  const filteredQueryLogs = useMemo(() => queryLogs.filter((log) => {
-    const matchesRitm = log.ritmNumber.toLowerCase().includes(historyRitmFilter.trim().toLowerCase())
-    const matchesStatus = historyStatusFilter === "Todos" || log.status === historyStatusFilter
-    return matchesRitm && matchesStatus
-  }), [queryLogs, historyRitmFilter, historyStatusFilter])
+  const filteredHistoryRows = useMemo(() => {
+    const queryRows = queryLogs.map((log) => ({
+      id: `query-${log.id}`,
+      ritmNumber: log.ritmNumber,
+      timestamp: log.timestamp,
+      actor: log.actor,
+      action: "Pesquisou RITM",
+    }))
+    const auditRows = persistedAuditEvents
+      .filter((event) => event.action && event.action !== "servicenow_ritm_query" && event.action !== "servicenow_pending_ritms_read")
+      .map((event) => ({
+        id: `audit-${event.id}`,
+        ritmNumber: event.ritmNumber,
+        timestamp: event.timestamp,
+        actor: event.actor,
+        action: event.title,
+      }))
+    const normalizedFilter = historyRitmFilter.trim().toLocaleLowerCase("pt-BR")
+    return [...queryRows, ...auditRows]
+      .filter((entry) => entry.ritmNumber.toLocaleLowerCase("pt-BR").includes(normalizedFilter))
+      .toSorted((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp))
+  }, [historyRitmFilter, persistedAuditEvents, queryLogs])
 
-  const filteredAuditEvents = useMemo(() => [...persistedAuditEvents, ...auditEvents]
-    .filter((event, index, events) => events.findIndex((candidate) => candidate.id === event.id) === index)
-    .filter((event) => event.ritmNumber.toLowerCase().includes(historyRitmFilter.trim().toLowerCase())), [auditEvents, persistedAuditEvents, historyRitmFilter])
 
   const { data: pendingRitms = { items: [], page: pendingRitmsPage, limit: 15 as const, hasNext: false }, error: pendingRitmsError, isValidating: isLoadingPendingRitms } = useSWR(
     ["servicenow", "pending-ritms", pendingRitmsPage],
@@ -126,9 +140,39 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     setAuditEvents((current) => [{ ...input, id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timestamp: new Date().toISOString(), actor: "Sessão atual" }, ...current])
   }
 
-  async function loadRitmDetails(value: string, continueToProcessing = false) {
+  function handlePendingRitmSelection(request: PendingServiceNowRitm) {
+    const selectedRitm = String(request.IDENTIFICADOR_PAI ?? "").trim().toUpperCase()
+    recordAuditEvent({ ritmNumber: selectedRitm, category: "Consulta", title: "RITM selecionado no grid", description: "O registro foi aberto para visualização.", status: "Concluído" })
+    void persistAuditEvent({
+      action: "servicenow_ritm_selected",
+      entity: "servicenow_ritm",
+      entity_id: selectedRitm,
+      details: { action_label: "Selecionou RITM no grid" },
+    }).then(() => {
+      if (historyLoaded) void loadQueryLogs()
+    }).catch(() => undefined)
+
+    const selectedManualDetails = request.origemConsultaManual && manualRitmDetails?.ritmNumber.trim().toUpperCase() === selectedRitm
+      ? manualRitmDetails
+      : null
+    if (!selectedManualDetails) {
+      setActiveRitm(null)
+      return
+    }
+    setActiveRitm(selectedManualDetails)
+    setTicketStatus(selectedManualDetails.status)
+    setAutoStartedFromQueue(false)
+    requestAnimationFrame(() => {
+      const target = document.getElementById("ritm-details")
+      target?.scrollIntoView({ behavior: "smooth", block: "start" })
+      target?.focus({ preventScroll: true })
+    })
+  }
+
+  async function loadRitmDetails(value: string) {
     const normalizedRitm = value.trim().toUpperCase()
     setRitmNumber(normalizedRitm)
+    setManualSearchRevision((revision) => revision + 1)
     setAutoStartedFromQueue(false)
     if (!/^RITM\d{5,}$/i.test(normalizedRitm)) {
       setQueryMessage("Informe um número de RITM válido, como RITM0012345.")
@@ -140,6 +184,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     setQueryMessage("")
     setActiveRitm(null)
     setManualRitmRow(null)
+    setManualRitmDetails(null)
     setOperationRuns({})
     setAuditEvents([])
     setTicketStatus("Aberto")
@@ -150,34 +195,22 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
       const request = validation?.data ?? null
       if (response !== null && !request) {
         setQueryMessage(`A resposta do ServiceNow não passou na validação: ${validation?.issues.join(" ")}`)
-        const message = validation?.issues.join(" ") ?? "A estrutura retornada não é válida."
-        recordAuditEvent({ ritmNumber: normalizedRitm, category: "Consulta", title: "Resposta inválida do ServiceNow", description: message, status: "Falha" })
         return
       }
-      setActiveRitm(request)
       if (request) {
         setManualRitmRow(toManualPendingRitm(request))
-        setTicketStatus(request.status)
-        setAutoStartedFromQueue(continueToProcessing)
-        const message = `Solicitação ${request.requestNumber} consultada para análise do suporte.`
-        recordAuditEvent({ ritmNumber: request.ritmNumber, category: "Consulta", title: "RITM localizado", description: message, status: "Concluído" })
-        requestAnimationFrame(() => {
-          const targetId = continueToProcessing ? "operacoes-acesso" : "ritm-details"
-          const target = document.getElementById(targetId)
-          target?.scrollIntoView({ behavior: "smooth", block: "start" })
-          target?.focus({ preventScroll: true })
-        })
+        setManualRitmDetails(request)
       } else {
         setQueryMessage("RITM não localizado. Confira o número e tente novamente.")
-        const message = "A consulta não retornou uma solicitação correspondente."
-        recordAuditEvent({ ritmNumber: normalizedRitm, category: "Consulta", title: "RITM não localizado", description: message, status: "Falha" })
       }
     } catch (error) {
-      const message = error instanceof ApiError
-        ? error.message
-        : "O serviço não respondeu à consulta. Verifique a integração antes de tentar novamente."
+      const isPendingServiceNowContract = error instanceof ApiError && error.status === 503 && error.message.includes("contrato oficial da API pendente")
+      const message = isPendingServiceNowContract
+        ? "A pesquisa ainda não está disponível: o backend aguarda a configuração do contrato oficial da API do ServiceNow. Nenhum RITM foi retornado."
+        : error instanceof ApiError
+          ? error.message
+          : "O serviço não respondeu à consulta. Verifique a integração antes de tentar novamente."
       setQueryMessage(message)
-      recordAuditEvent({ ritmNumber: normalizedRitm, category: "Consulta", title: "Falha na consulta", description: message, status: "Falha" })
     } finally {
       setIsSearching(false)
       if (historyLoaded) void loadQueryLogs()
@@ -328,16 +361,16 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
               <form onSubmit={searchRitm} className="flex flex-col gap-2 sm:flex-row sm:items-end">
                 <div className="flex min-w-0 flex-1 flex-col gap-2 sm:max-w-2xl">
                   <label htmlFor="ritm-number" className="text-xs font-medium">Número do RITM</label>
-                  <Input id="ritm-number" name="ritmNumber" autoComplete="off" spellCheck={false} placeholder="Ex.: RITM0012345" value={ritmNumber} onChange={(event) => { setRitmNumber(event.target.value.toUpperCase()); if (queryMessage) setQueryMessage("") }} aria-describedby="ritm-help" aria-invalid={Boolean(queryMessage)} className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
+                  <Input id="ritm-number" name="ritmNumber" autoComplete="off" spellCheck={false} placeholder="Ex.: RITM0012345" value={ritmNumber} onChange={(event) => { setRitmNumber(event.target.value.toUpperCase()); if (queryMessage) setQueryMessage("") }} aria-describedby={queryMessage ? "ritm-help ritm-query-message" : "ritm-help"} aria-invalid={queryMessage.startsWith("Informe um número de RITM válido")} className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
                   <span id="ritm-help" className="text-xs leading-5 text-muted-foreground">Apenas o identificador é necessário; as demais informações vêm do RITM.</span>
                 </div>
                 <Button type="submit" disabled={isSearching} className="h-9 rounded-lg px-4 font-semibold shadow-sm sm:min-w-36"><SearchIcon data-icon="inline-start" />{isSearching ? "Consultando…" : "Consultar RITM"}</Button>
               </form>
-              {queryMessage ? <p role="alert" aria-live="polite" className="mt-4 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm leading-6 text-destructive">{queryMessage}</p> : null}
+              {queryMessage ? <p id="ritm-query-message" role="alert" aria-live="polite" className="mt-4 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm leading-6 text-destructive">{queryMessage}</p> : null}
             </CardContent>
           </Card>
 
-          <PendingRitmsTable requests={pendingRitms.items} manualRequest={manualRequestInGrid} page={pendingRitms.page} hasNext={pendingRitms.hasNext} onPageChange={setPendingRitmsPage} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
+          <PendingRitmsTable key={manualSearchRevision} requests={pendingRitms.items} manualRequest={manualRequestInGrid} page={pendingRitms.page} hasNext={pendingRitms.hasNext} onPageChange={setPendingRitmsPage} onSelectRequest={handlePendingRitmSelection} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
 
           {activeRitm ? <div id="ritm-details" tabIndex={-1} role="region" aria-label={`Detalhes do ${activeRitm.ritmNumber}`} className="flex scroll-mt-6 flex-col gap-4 outline-none" aria-live="polite">
             <section aria-label="Resumo do RITM" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -390,20 +423,15 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
 
         <TabsContent value="historico" className="flex flex-col gap-3">
           <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
-            <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 gap-1 px-4 py-3"><CardTitle className="flex items-center gap-2 text-base"><HistoryIcon aria-hidden="true" className="size-4 text-primary" />Consultas recentes</CardTitle><CardDescription>Filtre consultas e localize rapidamente falhas por RITM e situação.</CardDescription></CardHeader>
+            <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 gap-1 px-4 py-3"><CardTitle className="flex items-center gap-2 text-base"><HistoryIcon aria-hidden="true" className="size-4 text-primary" />Histórico de atividades</CardTitle><CardDescription>Registro somente para consulta das pesquisas, seleções e ações realizadas no ServiceNow.</CardDescription></CardHeader>
             <CardContent className="flex flex-col gap-4 p-4">
-              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-end">
-                <div className="flex flex-col gap-2"><label htmlFor="history-ritm-filter" className="text-sm font-medium">Filtrar por RITM</label><Input id="history-ritm-filter" value={historyRitmFilter} onChange={(event) => setHistoryRitmFilter(event.target.value.toUpperCase())} placeholder="Ex.: RITM0012345" className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" /></div>
-                <div className="flex flex-col gap-2"><span id="history-status-label" className="text-sm font-medium">Situação da consulta</span><Select value={historyStatusFilter} onValueChange={(value) => setHistoryStatusFilter((value ?? "Todos") as ServiceNowQueryLog["status"] | "Todos")}><SelectTrigger aria-labelledby="history-status-label" className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20"><SelectValue placeholder="Todas as situações" /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="Todos">Todas as situações</SelectItem><SelectItem value="Sucesso">Sucesso</SelectItem><SelectItem value="Não encontrado">Não encontrado</SelectItem><SelectItem value="Falha de integração">Falha de integração</SelectItem></SelectGroup></SelectContent></Select></div>
-              </div>
+              <div className="flex max-w-xl flex-col gap-2"><label htmlFor="history-ritm-filter" className="text-sm font-medium">Filtrar por RITM</label><Input id="history-ritm-filter" value={historyRitmFilter} onChange={(event) => setHistoryRitmFilter(event.target.value.toUpperCase())} placeholder="Ex.: RITM0012345" className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" /></div>
               {isLoadingLogs ? <p role="status" className="py-2 text-sm text-muted-foreground">Carregando histórico…</p> : null}
               {historyError ? <div role="alert" className="flex flex-col gap-3 rounded-lg border border-destructive/25 bg-destructive/5 p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"><p>{historyError}</p><Button size="sm" variant="outline" onClick={() => void loadQueryLogs()}>Tentar novamente</Button></div> : null}
-              {!isLoadingLogs && !historyError && filteredQueryLogs.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma consulta corresponde aos filtros selecionados.</p> : null}
-              {filteredQueryLogs.length > 0 ? <div className="overflow-x-auto rounded-lg border border-border/70"><Table className="[&_th]:h-8 [&_th]:px-2 [&_th]:py-1 [&_th]:text-xs [&_td]:p-1.5"><TableHeader><TableRow className="bg-muted/20 hover:bg-muted/20"><TableHead>RITM</TableHead><TableHead>Data e hora</TableHead><TableHead>Status</TableHead><TableHead>Duração</TableHead><TableHead>Usuário</TableHead></TableRow></TableHeader><TableBody>{filteredQueryLogs.map((log) => <TableRow key={log.id}><TableCell className="font-mono text-sm font-medium">{log.ritmNumber}</TableCell><TableCell><time className="text-sm text-muted-foreground" dateTime={log.timestamp}>{formatTimestamp(log.timestamp)}</time></TableCell><TableCell><div className="flex flex-col items-start gap-1"><Badge variant={log.status === "Sucesso" ? "secondary" : log.status === "Falha de integração" ? "destructive" : "outline"}>{log.status}</Badge>{log.message ? <span className="max-w-64 text-xs leading-5 text-muted-foreground">{log.message}</span> : null}{log.correlationId ? <span className="font-mono text-[11px] text-muted-foreground">ID {log.correlationId}</span> : null}</div></TableCell><TableCell className="text-sm text-muted-foreground">{log.duration}</TableCell><TableCell className="text-sm">{log.actor}</TableCell></TableRow>)}</TableBody></Table></div> : null}
+              {!isLoadingLogs && !historyError && filteredHistoryRows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma atividade corresponde ao RITM informado.</p> : null}
+              {filteredHistoryRows.length > 0 ? <div className="overflow-x-auto rounded-lg border border-border/70"><Table className="min-w-[880px] [&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5"><TableCaption className="sr-only">Pesquisas e seleções de RITM, com chave do usuário responsável.</TableCaption><TableHeader><TableRow className="bg-muted/20 hover:bg-muted/20"><TableHead className="w-40">RITM</TableHead><TableHead className="w-56">Data e hora</TableHead><TableHead className="w-72">Usuário (chave)</TableHead><TableHead className="w-64">Ação</TableHead></TableRow></TableHeader><TableBody>{filteredHistoryRows.map((entry) => <TableRow key={entry.id}><TableCell className="whitespace-nowrap font-mono text-sm font-medium">{entry.ritmNumber}</TableCell><TableCell className="whitespace-nowrap"><time className="text-sm text-muted-foreground" dateTime={entry.timestamp}>{formatTimestamp(entry.timestamp)}</time></TableCell><TableCell className="max-w-72 truncate font-mono text-sm" title={entry.actor}>{entry.actor || "Chave não identificada"}</TableCell><TableCell className="whitespace-nowrap text-sm">{entry.action}</TableCell></TableRow>)}</TableBody></Table></div> : null}
             </CardContent>
           </Card>
-
-          <RitmAuditTimeline events={filteredAuditEvents} title="Trilha de auditoria da sessão" description="Eventos de atendimento visíveis nesta sessão. As tentativas de consulta ficam registradas no histórico persistente do backend." />
         </TabsContent>
       </Tabs>
 

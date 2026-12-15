@@ -23,6 +23,10 @@ def _require_servicenow_access(current_user: dict) -> None:
         require_capability(current_user, "servicenow_update")
 
 
+def _query_actor_key(current_user: dict) -> str:
+    return str(current_user.get("cav4_user_id") or current_user.get("user_login") or current_user.get("user_id") or "Usuário não identificado")
+
+
 @router.post("/ritms/{ritm_number}/query")
 async def query_ritm_route(
     ritm_number: Annotated[str, Path(min_length=9, max_length=32)],
@@ -34,7 +38,7 @@ async def query_ritm_route(
     normalized = ritm_number.strip().upper()
     correlation_id = str(uuid4())
     started = perf_counter()
-    actor = str(current_user.get("user_id") or current_user.get("user_login") or "Usuário não identificado")
+    actor = _query_actor_key(current_user)
     repository = ServiceNowRepository(session)
     try:
         result = await query_ritm(normalized)
