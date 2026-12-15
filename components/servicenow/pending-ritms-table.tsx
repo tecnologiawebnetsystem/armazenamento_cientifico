@@ -59,19 +59,50 @@ function formatRequestDate(value: unknown) {
   }).format(date)
 }
 
-function prettyJson(value: unknown) {
-  if (typeof value === "string") {
-    try {
-      return JSON.stringify(JSON.parse(value), null, 2)
-    } catch {
-      return value
-    }
-  }
+type FormField = {
+  key: string
+  label: string
+  display: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+}
+
+function formatFormValue(value: unknown) {
+  if (value === null || value === undefined || value === "") return "—"
+  if (typeof value === "string") return value
   try {
-    return JSON.stringify(value, null, 2) ?? "Sem conteúdo disponível."
+    return JSON.stringify(value, null, 2) ?? String(value)
   } catch {
     return String(value)
   }
+}
+
+function parseFormFields(value: unknown): FormField[] {
+  let parsedValue = value
+  if (typeof value === "string") {
+    try {
+      parsedValue = JSON.parse(value)
+    } catch {
+      return []
+    }
+  }
+
+  const items = Array.isArray(parsedValue) ? parsedValue : isRecord(parsedValue) ? [parsedValue] : []
+  return items.flatMap((item, index) => {
+    if (!isRecord(item)) return []
+
+    const fields = Object.fromEntries(Object.entries(item).map(([key, fieldValue]) => [key.toLocaleLowerCase("en-US"), fieldValue]))
+    const label = fields.label
+    if (label === null || label === undefined || String(label).trim() === "") return []
+
+    return [{
+      key: `${index}-${String(label)}`,
+      label: String(label).trim(),
+      display: formatFormValue(fields.display),
+    }]
+  })
 }
 
 export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPageChange, onSelectRequest, isRefreshing, error }: PendingRitmsTableProps) {
@@ -101,6 +132,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
     () => filteredManualRequest ? [filteredManualRequest, ...filteredRequests] : filteredRequests,
     [filteredManualRequest, filteredRequests],
   )
+  const selectedFormFields = useMemo(() => parseFormFields(selectedRequest?.dados_formulario), [selectedRequest])
   const rowKeyOccurrences = new Map<string, number>()
 
   function selectRequest(request: PendingServiceNowRitm) {
@@ -141,7 +173,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
         ) : (
           <div className="overflow-x-auto rounded-xl border border-petrobras-green/10">
             <Table className="min-w-[1200px] [&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5 [&_td]:text-xs">
-              <TableCaption className="sr-only">RITMs pendentes e o resultado da busca manual. Selecione uma linha para consultar os dados do formulário e as notas de trabalho.</TableCaption>
+              <TableCaption className="sr-only">RITMs pendentes e o resultado da busca manual. Selecione uma linha para consultar os campos do formulário.</TableCaption>
               <TableHeader>
                 <TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5">
                   <TableHead>RITMs</TableHead>
@@ -190,15 +222,42 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
         </div>
 
         {selectedRequest ? (
-          <section aria-label={`Detalhes do ${displayValue(selectedRequest.IDENTIFICADOR_PAI)}`} className="grid gap-3 border-t border-border/70 pt-4 lg:grid-cols-2">
-            <div className="min-w-0 rounded-xl border border-petrobras-green/10 bg-background p-3">
-              <h3 className="text-sm font-semibold">Dados do formulário</h3>
-              <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-3 font-mono text-xs leading-5">{prettyJson(selectedRequest.dados_formulario)}</pre>
+          <section aria-label={`Detalhes do ${displayValue(selectedRequest.IDENTIFICADOR_PAI)}`} className="flex flex-col gap-3 border-t border-border/70 pt-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold tracking-tight">Dados do formulário</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Campos e valores disponíveis nesta solicitação.</p>
+              </div>
+              <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-medium">
+                {selectedFormFields.length} {selectedFormFields.length === 1 ? "campo" : "campos"}
+              </Badge>
             </div>
-            <div className="min-w-0 rounded-xl border border-petrobras-green/10 bg-background p-3">
-              <h3 className="text-sm font-semibold">Notas de trabalho</h3>
-              <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-3 font-mono text-xs leading-5">{prettyJson(selectedRequest.notas_de_trabalho)}</pre>
-            </div>
+
+            {selectedFormFields.length > 0 ? (
+              <div className="overflow-hidden rounded-xl border border-petrobras-green/15 bg-background shadow-sm">
+                <Table className="table-fixed [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal">
+                  <TableCaption className="sr-only">Campos do formulário do RITM {displayValue(selectedRequest.IDENTIFICADOR_PAI)}.</TableCaption>
+                  <TableHeader>
+                    <TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5">
+                      <TableHead className="w-1/3">Label</TableHead>
+                      <TableHead>Display</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {selectedFormFields.map((field) => (
+                      <TableRow key={field.key} className="odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10">
+                        <TableCell className="align-top break-words font-semibold text-foreground">{field.label}</TableCell>
+                        <TableCell className="align-top whitespace-pre-wrap break-words leading-relaxed text-muted-foreground">{field.display}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
+                Nenhum campo de formulário disponível para este RITM.
+              </p>
+            )}
           </section>
         ) : null}
       </CardContent>
