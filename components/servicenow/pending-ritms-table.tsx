@@ -47,7 +47,6 @@ export function PendingRitmsTable({ requests, onOpenRitm, onRefresh, isRefreshin
           <CardDescription>Inicie o atendimento para recuperar os dados do RITM e avançar diretamente para a revisão dos acessos.</CardDescription>
         </div>
         <div className="flex items-center gap-2">
-          {requests.some((request) => request.isDemo) ? <Badge variant="outline" className="w-fit border-petrobras-yellow/50 bg-petrobras-yellow/15 text-foreground">Demonstração</Badge> : null}
           <Button variant="outline" size="sm" onClick={onRefresh} disabled={isRefreshing}>
             <RefreshCwIcon data-icon="inline-start" className={isRefreshing ? "animate-spin" : undefined} />Atualizar fila
           </Button>
@@ -121,7 +120,7 @@ export function PendingRitmsTable({ requests, onOpenRitm, onRefresh, isRefreshin
             </Table>
           </div>
         )}
-        {requests.some((request) => request.isDemo) ? <p className="text-xs leading-5 text-muted-foreground">Exemplos fictícios para apresentação. A consulta e as ações desta fila não buscam nem alteram dados reais no ServiceNow.</p> : null}
+        {requests.some((request) => request.isDemo) ? <p className="text-xs leading-5 text-muted-foreground">Os itens desta fila são dados locais. As consultas e ações não são enviadas ao ServiceNow nem ao diretório.</p> : null}
       </CardContent>
     </Card>
   )
