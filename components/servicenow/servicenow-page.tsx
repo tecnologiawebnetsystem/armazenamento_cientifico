@@ -186,7 +186,7 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
           target?.focus({ preventScroll: true })
         })
       } else {
-        setQueryMessage("RITM não localizado na base demonstrativa. Confira o número e tente novamente.")
+        setQueryMessage("RITM não localizado. Confira o número e tente novamente.")
         const message = "A consulta não retornou uma solicitação correspondente."
         recordAuditEvent({ ritmNumber: normalizedRitm, category: "Consulta", title: "RITM não localizado", description: message, status: "Falha" })
         await recordQueryEvidence({ ritmNumber: normalizedRitm, status: "Não encontrado", message, durationMs: Date.now() - startedAt })
@@ -320,7 +320,7 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
       return
     }
     if (isDemoRitm && ticketStatus !== "Concluído") {
-      toast.info("Modo demonstração", { description: "Nenhuma atualização real de status será enviada com estes dados fictícios." })
+      toast.info("Atualização não enviada", { description: "O status deste registro local não será enviado ao ServiceNow." })
       return
     }
     if (ticketStatus !== "Concluído") {
@@ -338,7 +338,7 @@ export function ServiceNowPage({ gateway = demoServiceNowGateway }: { gateway?: 
       : pendingOperationCount > 0
         ? { title: `${pendingOperationCount} grupo(s) aguardam processamento`, description: "Selecione os grupos solicitados e confirme a operação em lote ou individualmente.", label: "Ir para acessos", icon: ArrowRightIcon }
       : isDemoRitm && ticketStatus !== "Concluído"
-        ? { title: "Visualização demonstrativa", description: "Os dados desta solicitação são fictícios. A atualização real do status no SIGAC fica desativada nesta demonstração.", label: "Ver modo de demonstração", icon: ShieldCheckIcon }
+        ? { title: "Atualização bloqueada", description: "Os dados desta solicitação vieram da base local. O status não será alterado no ServiceNow.", label: "Ver restrição", icon: ShieldCheckIcon }
         : ticketStatus === "Falha"
           ? { title: "Falha ao atualizar o chamado", description: "Revise a integração e tente registrar novamente a conclusão do RITM.", label: "Tentar atualização novamente", icon: TriangleAlertIcon }
           : ticketStatus !== "Concluído"

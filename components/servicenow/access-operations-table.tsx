@@ -145,7 +145,7 @@ export function AccessOperationsTable({ groups, runs, canProcess, autoSelectPend
             <AlertDialogDescription>
               {confirmationGroups.length} grupo(s): {grantCount} concessão(ões) e {revokeCount} revogação(ões). A operação seguirá o que foi solicitado no RITM.
             </AlertDialogDescription>
-            <p className="text-xs leading-5 text-muted-foreground">No ambiente atual, o resultado é apenas demonstrativo: nada será enviado ao ServiceNow nem ao diretório.</p>
+            <p className="text-xs leading-5 text-muted-foreground">Nesta configuração, a operação é registrada localmente e não é enviada ao ServiceNow nem ao diretório.</p>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setConfirmationGroupIds([])}>Revisar</AlertDialogCancel>
