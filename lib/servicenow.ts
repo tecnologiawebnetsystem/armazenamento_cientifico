@@ -125,6 +125,7 @@ export type PendingServiceNowRitm = {
   data_registro: unknown
   dados_formulario: unknown
   notas_de_trabalho: unknown
+  origemConsultaManual?: boolean
 }
 
 export type PendingServiceNowRitmPage = {

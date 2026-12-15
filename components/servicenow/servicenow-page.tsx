@@ -20,12 +20,35 @@ import { RitmAuditTimeline } from "@/components/servicenow/ritm-audit-timeline"
 import { RitmValidationChecklist, type RitmValidationCheck } from "@/components/servicenow/ritm-validation-checklist"
 import { RitmWorkflow, type WorkflowStep } from "@/components/servicenow/ritm-workflow"
 import { ApiError } from "@/lib/api-client"
-import { serviceNowGateway, type ServiceNowAuditEntry, type ServiceNowGateway, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm, validateServiceNowRitmPayload } from "@/lib/servicenow"
+import { serviceNowGateway, type PendingServiceNowRitm, type ServiceNowAuditEntry, type ServiceNowGateway, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm, validateServiceNowRitmPayload } from "@/lib/servicenow"
 
 const statusVariant = (status: ServiceNowRitm["status"]) => status === "Concluído" ? "secondary" as const : status === "Falha" ? "destructive" as const : "outline" as const
 
 function formatTimestamp(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
+}
+
+function toManualPendingRitm(request: ServiceNowRitm): PendingServiceNowRitm {
+  return {
+    IDENTIFICADOR_PAI: request.ritmNumber,
+    Status: request.status,
+    Atendente: null,
+    cat_operacional_n2: request.requestNumber,
+    cat_operacional_n3: null,
+    mesa_atendimento: null,
+    motivo_cancelamento: null,
+    impacto: null,
+    data_atualizacao: null,
+    data_registro: request.requestedAt,
+    dados_formulario: {
+      solicitante: request.requestedBy,
+      areaDeRede: request.networkArea,
+      responsaveis: request.responsibles,
+      gruposDeAcesso: request.accessGroups,
+    },
+    notas_de_trabalho: null,
+    origemConsultaManual: true,
+  }
 }
 
 export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: ServiceNowGateway } = {}) {
@@ -36,6 +59,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
   const [queryMessage, setQueryMessage] = useState("")
   const [activeTab, setActiveTab] = useState("consulta")
   const [pendingRitmsPage, setPendingRitmsPage] = useState(1)
+  const [manualRitmRow, setManualRitmRow] = useState<PendingServiceNowRitm | null>(null)
   const [queryLogs, setQueryLogs] = useState<ServiceNowQueryLog[]>([])
   const [persistedAuditEvents, setPersistedAuditEvents] = useState<ServiceNowAuditEntry[]>([])
   const [isLoadingLogs, setIsLoadingLogs] = useState(false)
@@ -92,6 +116,11 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     () => gateway.listPendingRitms(pendingRitmsPage),
     { revalidateOnFocus: false, keepPreviousData: true },
   )
+  const manualRequestInGrid = useMemo(() => {
+    if (!manualRitmRow) return null
+    const alreadyInQueue = pendingRitms.items.some((item) => String(item.IDENTIFICADOR_PAI ?? "").trim().toUpperCase() === manualRitmRow.IDENTIFICADOR_PAI.toUpperCase())
+    return alreadyInQueue ? null : manualRitmRow
+  }, [manualRitmRow, pendingRitms.items])
 
   function recordAuditEvent(input: Omit<ServiceNowAuditEntry, "id" | "timestamp" | "actor">) {
     setAuditEvents((current) => [{ ...input, id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timestamp: new Date().toISOString(), actor: "Sessão atual" }, ...current])
@@ -110,6 +139,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     setIsSearching(true)
     setQueryMessage("")
     setActiveRitm(null)
+    setManualRitmRow(null)
     setOperationRuns({})
     setAuditEvents([])
     setTicketStatus("Aberto")
@@ -126,6 +156,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
       }
       setActiveRitm(request)
       if (request) {
+        setManualRitmRow(toManualPendingRitm(request))
         setTicketStatus(request.status)
         setAutoStartedFromQueue(continueToProcessing)
         const message = `Solicitação ${request.requestNumber} consultada para análise do suporte.`
@@ -295,7 +326,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
             </CardHeader>
             <CardContent className="p-3">
               <form onSubmit={searchRitm} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="flex min-w-0 flex-1 flex-col gap-2 sm:max-w-2xl">
                   <label htmlFor="ritm-number" className="text-xs font-medium">Número do RITM</label>
                   <Input id="ritm-number" name="ritmNumber" autoComplete="off" spellCheck={false} placeholder="Ex.: RITM0012345" value={ritmNumber} onChange={(event) => { setRitmNumber(event.target.value.toUpperCase()); if (queryMessage) setQueryMessage("") }} aria-describedby="ritm-help" aria-invalid={Boolean(queryMessage)} className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
                   <span id="ritm-help" className="text-xs leading-5 text-muted-foreground">Apenas o identificador é necessário; as demais informações vêm do RITM.</span>
@@ -306,7 +337,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
             </CardContent>
           </Card>
 
-          <PendingRitmsTable requests={pendingRitms.items} page={pendingRitms.page} hasNext={pendingRitms.hasNext} onPageChange={setPendingRitmsPage} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
+          <PendingRitmsTable requests={pendingRitms.items} manualRequest={manualRequestInGrid} page={pendingRitms.page} hasNext={pendingRitms.hasNext} onPageChange={setPendingRitmsPage} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
 
           {activeRitm ? <div id="ritm-details" tabIndex={-1} role="region" aria-label={`Detalhes do ${activeRitm.ritmNumber}`} className="flex scroll-mt-6 flex-col gap-4 outline-none" aria-live="polite">
             <section aria-label="Resumo do RITM" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

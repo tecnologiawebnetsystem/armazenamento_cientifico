@@ -17,6 +17,7 @@ type PendingRitmsTableProps = {
   onPageChange: (page: number) => void
   isRefreshing: boolean
   error?: string
+  manualRequest?: PendingServiceNowRitm | null
 }
 
 function displayValue(value: unknown) {
@@ -71,7 +72,7 @@ function prettyJson(value: unknown) {
   }
 }
 
-export function PendingRitmsTable({ requests, page, hasNext, onPageChange, isRefreshing, error }: PendingRitmsTableProps) {
+export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPageChange, isRefreshing, error }: PendingRitmsTableProps) {
   const [filter, setFilter] = useState("")
   const [selectedRequest, setSelectedRequest] = useState<PendingServiceNowRitm | null>(null)
   const requestsWithRitmNumber = useMemo(() => requests.filter(hasRitmNumber), [requests])
@@ -87,6 +88,19 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, isRef
       request.mesa_atendimento,
     ].some((value) => displayValue(value).toLocaleLowerCase("pt-BR").includes(normalizedFilter)))
   }, [filter, requestsWithRitmNumber])
+  const filteredManualRequest = useMemo(() => {
+    if (!manualRequest || !hasRitmNumber(manualRequest)) return null
+    const normalizedFilter = filter.trim().toLocaleLowerCase("pt-BR")
+    if (!normalizedFilter) return manualRequest
+    return [manualRequest.IDENTIFICADOR_PAI, manualRequest.Status, manualRequest.Atendente, manualRequest.cat_operacional_n2, manualRequest.cat_operacional_n3, manualRequest.mesa_atendimento]
+      .some((value) => displayValue(value).toLocaleLowerCase("pt-BR").includes(normalizedFilter))
+      ? manualRequest
+      : null
+  }, [filter, manualRequest])
+  const visibleRequests = useMemo(
+    () => filteredManualRequest ? [filteredManualRequest, ...filteredRequests] : filteredRequests,
+    [filteredManualRequest, filteredRequests],
+  )
   const rowKeyOccurrences = new Map<string, number>()
 
   return (
@@ -110,7 +124,7 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, isRef
           </div>
         </div>
 
-        {filteredRequests.length === 0 ? (
+        {visibleRequests.length === 0 ? (
           <Empty className="min-h-48 rounded-xl border border-dashed border-border/70">
             <EmptyHeader>
               <EmptyMedia variant="icon"><InboxIcon aria-hidden="true" /></EmptyMedia>
@@ -122,7 +136,7 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, isRef
         ) : (
           <div className="overflow-x-auto rounded-xl border border-petrobras-green/10">
             <Table className="min-w-[1200px] [&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5 [&_td]:text-xs">
-              <TableCaption className="sr-only">RITMs pendentes. Selecione uma linha para consultar os dados do formulário e as notas de trabalho.</TableCaption>
+              <TableCaption className="sr-only">RITMs pendentes e o resultado da busca manual. Selecione uma linha para consultar os dados do formulário e as notas de trabalho.</TableCaption>
               <TableHeader>
                 <TableRow className="bg-petrobras-green/5 hover:bg-petrobras-green/5">
                   <TableHead>RITMs</TableHead>
@@ -138,7 +152,7 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, isRef
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredRequests.map((request) => {
+                {visibleRequests.map((request) => {
                   const ritmNumber = displayValue(request.IDENTIFICADOR_PAI)
                   const baseRowKey = `${ritmNumber}-${getRequestFingerprint(request)}`
                   const occurrence = rowKeyOccurrences.get(baseRowKey) ?? 0
@@ -146,7 +160,7 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, isRef
                   const isSelected = selectedRequest === request
                   return (
                     <TableRow key={`${baseRowKey}-${occurrence}`} tabIndex={0} aria-selected={isSelected} onClick={() => setSelectedRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRequest(request) } }} className="cursor-pointer transition-colors odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
-                      <TableCell className="font-mono font-semibold">{ritmNumber}</TableCell>
+                      <TableCell className="font-mono font-semibold"><span className="inline-flex items-center gap-2"><span>{ritmNumber}</span>{request.origemConsultaManual ? <Badge variant="secondary" className="font-sans">Consulta manual</Badge> : null}</span></TableCell>
                       <TableCell><Badge variant="outline">{displayValue(request.Status)}</Badge></TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.Atendente)}>{displayValue(request.Atendente)}</TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n2)}>{displayValue(request.cat_operacional_n2)}</TableCell>
