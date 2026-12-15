@@ -1,11 +1,13 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useRef, useState, useTransition } from "react"
 import {
   Activity,
   Database,
   ListFilter,
+  Minus,
   Play,
+  Plus,
   Rows3,
   Search,
   ShieldCheck,
@@ -69,9 +71,21 @@ export function DatabricksPreview({
 }) {
   const [result, setResult] = useState(initialResult)
   const [sql, setSql] = useState(initialResult.ok ? initialResult.sql : "")
+  const [defaultSql] = useState(initialResult.ok ? initialResult.sql : "")
+  const [availableColumns] = useState(
+    initialResult.ok ? initialResult.columns : []
+  )
   const [ritm, setRitm] = useState(initialRitm)
   const [activeRitm, setActiveRitm] = useState(initialRitm)
+  const [isViewExpanded, setIsViewExpanded] = useState(false)
   const [isPending, startTransition] = useTransition()
+  const sqlEditorRef = useRef<HTMLTextAreaElement>(null)
+
+  const viewName = initialResult.ok
+    ? (initialResult.sql.match(
+        /\bFROM\s+(?:`[^`]+`\.){0,2}`?([A-Za-z_][A-Za-z0-9_]*)`?/i
+      )?.[1] ?? "vw_itsm_chamados")
+    : "vw_itsm_chamados"
 
   const columnEntries = result.ok
     ? entriesWithStableKeys(result.columns, (column) => column)
@@ -83,8 +97,8 @@ export function DatabricksPreview({
       )
     : []
 
-  function executeQuery(nextRitm = activeRitm) {
-    const submittedSql = sql
+  function executeQuery(nextRitm = "", useDefaultSql = false) {
+    const submittedSql = useDefaultSql ? defaultSql || sql : sql
     startTransition(async () => {
       const nextResult = await submitDatabricksQuery({
         sql: submittedSql,
@@ -94,7 +108,23 @@ export function DatabricksPreview({
       if (nextResult.ok) {
         setSql(nextResult.sql)
         setActiveRitm(nextRitm)
+        if (!nextRitm) setRitm("")
       }
+    })
+  }
+
+  function insertColumn(column: string) {
+    const editor = sqlEditorRef.current
+    if (!editor) return
+
+    const start = editor.selectionStart
+    const end = editor.selectionEnd
+    const nextSql = `${sql.slice(0, start)}\`${column}\`${sql.slice(end)}`
+    setSql(nextSql)
+    requestAnimationFrame(() => {
+      editor.focus()
+      const cursor = start + column.length + 2
+      editor.setSelectionRange(cursor, cursor)
     })
   }
 
@@ -159,7 +189,7 @@ export function DatabricksPreview({
                 className="flex w-full flex-col gap-3 sm:flex-row sm:items-end lg:max-w-2xl"
                 onSubmit={(event) => {
                   event.preventDefault()
-                  executeQuery(ritm.trim())
+                  executeQuery(ritm.trim(), true)
                 }}
               >
                 <FieldGroup className="flex-1">
@@ -183,7 +213,7 @@ export function DatabricksPreview({
                       aria-label="Limpar filtro RITM"
                       onClick={() => {
                         setRitm("")
-                        executeQuery("")
+                        executeQuery("", true)
                       }}
                       disabled={isPending}
                     >
@@ -204,208 +234,276 @@ export function DatabricksPreview({
           </Card>
         </section>
 
-        <section aria-labelledby="sql-editor-heading">
-          <Card className="overflow-hidden">
-            <CardHeader className="gap-3 border-b bg-muted/30 px-4 py-4 sm:px-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-col gap-1">
-                  <CardTitle
-                    id="sql-editor-heading"
-                    className="flex items-center gap-2"
-                  >
-                    <span className="font-mono text-primary">&gt;_</span>
-                    Editor SQL
-                  </CardTitle>
-                  <CardDescription>
-                    A abertura traz 20 registros. Escreva um SELECT simples para
-                    a tabela SIGAC configurada.
-                  </CardDescription>
-                </div>
-                <Badge variant="outline" className="font-mono text-xs">
-                  SELECT · LIMIT até 100
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
-              <form
-                className="flex flex-col gap-4"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  executeQuery()
-                }}
-              >
-                <FieldGroup>
-                  <Field>
-                    <FieldLabel htmlFor="sql-query" className="sr-only">
-                      Consulta SQL
-                    </FieldLabel>
-                    <Textarea
-                      id="sql-query"
-                      value={sql}
-                      onChange={(event) => setSql(event.target.value)}
-                      onKeyDown={handleEditorKeyDown}
-                      maxLength={4000}
-                      spellCheck={false}
-                      autoCapitalize="off"
-                      autoCorrect="off"
-                      aria-describedby="sql-help"
-                      className="min-h-40 resize-y rounded-lg border-0 bg-foreground px-4 py-4 font-mono text-sm leading-6 text-background shadow-inner placeholder:text-background/60 focus-visible:ring-primary"
-                    />
-                  </Field>
-                </FieldGroup>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <p
-                    id="sql-help"
-                    className="max-w-3xl text-xs leading-relaxed text-muted-foreground"
-                  >
-                    Somente leitura: uma única tabela, sem comandos de escrita,
-                    JOIN ou subconsultas. O filtro de segurança N2 não pode ser
-                    removido. Use Ctrl+Enter para executar.
-                  </p>
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+          <aside className="w-full shrink-0 lg:sticky lg:top-4 lg:w-72">
+            <Card className="overflow-hidden">
+              <CardHeader className="border-b bg-muted/30 px-4 py-4">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Database
+                    aria-hidden="true"
+                    className="size-4 text-primary"
+                  />
+                  Explorador de objetos
+                </CardTitle>
+                <CardDescription>Catálogo e campos disponíveis</CardDescription>
+              </CardHeader>
+              <CardContent className="p-2">
+                <div className="flex items-center gap-1 rounded-md px-2 py-2 text-sm font-medium">
+                  <Database
+                    aria-hidden="true"
+                    className="size-4 text-primary"
+                  />
+                  <span className="min-w-0 flex-1 truncate" title={viewName}>
+                    {viewName}
+                  </span>
                   <Button
-                    type="submit"
-                    disabled={isPending || !sql.trim()}
-                    className="shrink-0"
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`${isViewExpanded ? "Recolher" : "Expandir"} campos de ${viewName}`}
+                    aria-expanded={isViewExpanded}
+                    onClick={() => setIsViewExpanded((expanded) => !expanded)}
                   >
-                    {isPending ? (
-                      <Spinner data-icon="inline-start" />
+                    {isViewExpanded ? (
+                      <Minus aria-hidden="true" />
                     ) : (
-                      <Play aria-hidden="true" data-icon="inline-start" />
+                      <Plus aria-hidden="true" />
                     )}
-                    Executar consulta
                   </Button>
                 </div>
-              </form>
-            </CardContent>
-          </Card>
-        </section>
+                {isViewExpanded ? (
+                  <div className="ml-4 flex max-h-80 flex-col gap-1 overflow-auto border-l border-border py-1 pl-3">
+                    {availableColumns.length > 0 ? (
+                      availableColumns.map((column) => (
+                        <button
+                          key={column}
+                          type="button"
+                          onClick={() => insertColumn(column)}
+                          title={`Inserir ${column} no editor SQL`}
+                          className="flex min-h-8 items-center gap-2 rounded px-2 text-left font-mono text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                          <span className="size-1.5 shrink-0 rounded-full bg-primary/70" />
+                          <span className="truncate">{column}</span>
+                        </button>
+                      ))
+                    ) : (
+                      <p className="px-2 py-2 text-xs text-muted-foreground">
+                        Os campos serão exibidos após carregar os metadados da
+                        view.
+                      </p>
+                    )}
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+          </aside>
 
-        <section aria-labelledby="results-heading">
-          <Card className="overflow-hidden">
-            <CardHeader className="gap-3 border-b bg-card px-4 py-4 sm:px-5">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-col gap-1">
-                  <CardTitle
-                    id="results-heading"
-                    className="flex items-center gap-2"
+          <div className="flex min-w-0 flex-1 flex-col gap-5">
+            <section aria-labelledby="sql-editor-heading">
+              <Card className="overflow-hidden">
+                <CardHeader className="gap-3 border-b bg-muted/30 px-4 py-4 sm:px-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-col gap-1">
+                      <CardTitle
+                        id="sql-editor-heading"
+                        className="flex items-center gap-2"
+                      >
+                        <span className="font-mono text-primary">&gt;_</span>
+                        Editor SQL
+                      </CardTitle>
+                      <CardDescription>
+                        A abertura traz 20 registros. Escreva um SELECT simples
+                        para a tabela SIGAC configurada.
+                      </CardDescription>
+                    </div>
+                    <Badge variant="outline" className="font-mono text-xs">
+                      SELECT · LIMIT até 100
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
+                  <form
+                    className="flex flex-col gap-4"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      executeQuery()
+                    }}
                   >
-                    <Rows3 aria-hidden="true" className="text-primary" />
-                    Resultados
-                  </CardTitle>
-                  <CardDescription>
-                    {activeRitm
-                      ? `Filtro RITM aplicado: ${activeRitm}`
-                      : "Registros autorizados pelo escopo operacional N2."}
-                  </CardDescription>
-                </div>
+                    <FieldGroup>
+                      <Field>
+                        <FieldLabel htmlFor="sql-query" className="sr-only">
+                          Consulta SQL
+                        </FieldLabel>
+                        <Textarea
+                          ref={sqlEditorRef}
+                          id="sql-query"
+                          value={sql}
+                          onChange={(event) => setSql(event.target.value)}
+                          onKeyDown={handleEditorKeyDown}
+                          maxLength={4000}
+                          spellCheck={false}
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          aria-describedby="sql-help"
+                          className="min-h-40 resize-y rounded-lg border-0 bg-foreground px-4 py-4 font-mono text-sm leading-6 text-background shadow-inner placeholder:text-background/60 focus-visible:ring-primary"
+                        />
+                      </Field>
+                    </FieldGroup>
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p
+                        id="sql-help"
+                        className="max-w-3xl text-xs leading-relaxed text-muted-foreground"
+                      >
+                        Somente leitura: uma única tabela, sem comandos de
+                        escrita, JOIN ou subconsultas. O filtro de segurança N2
+                        não pode ser removido. Use Ctrl+Enter para executar.
+                      </p>
+                      <Button
+                        type="submit"
+                        disabled={isPending || !sql.trim()}
+                        className="shrink-0"
+                      >
+                        {isPending ? (
+                          <Spinner data-icon="inline-start" />
+                        ) : (
+                          <Play aria-hidden="true" data-icon="inline-start" />
+                        )}
+                        Executar consulta
+                      </Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+            </section>
+
+            <section aria-labelledby="results-heading">
+              <Card className="overflow-hidden">
+                <CardHeader className="gap-3 border-b bg-card px-4 py-4 sm:px-5">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-col gap-1">
+                      <CardTitle
+                        id="results-heading"
+                        className="flex items-center gap-2"
+                      >
+                        <Rows3 aria-hidden="true" className="text-primary" />
+                        Resultados
+                      </CardTitle>
+                      <CardDescription>
+                        {activeRitm
+                          ? `Filtro RITM aplicado: ${activeRitm}`
+                          : "Registros autorizados pelo escopo operacional N2."}
+                      </CardDescription>
+                    </div>
+                    {result.ok ? (
+                      <Badge variant="secondary" className="w-fit px-3 py-1.5">
+                        {result.rows.length}{" "}
+                        {result.rows.length === 1 ? "registro" : "registros"}
+                        {result.rows.length === 100 ? " · limite máximo" : ""}
+                      </Badge>
+                    ) : null}
+                  </div>
+                </CardHeader>
+
                 {result.ok ? (
-                  <Badge variant="secondary" className="w-fit px-3 py-1.5">
-                    {result.rows.length}{" "}
-                    {result.rows.length === 1 ? "registro" : "registros"}
-                    {result.rows.length === 100 ? " · limite máximo" : ""}
-                  </Badge>
-                ) : null}
-              </div>
-            </CardHeader>
-
-            {result.ok ? (
-              result.rows.length > 0 ? (
-                <div className="max-h-[65svh] overflow-auto">
-                  <Table
-                    aria-label="Resultados da consulta SQL"
-                    className="min-w-max"
-                  >
-                    <TableHeader className="sticky top-0 z-10 bg-muted">
-                      <TableRow className="hover:bg-muted">
-                        <TableHead className="sticky left-0 z-20 w-14 bg-muted text-right font-mono text-xs text-muted-foreground">
-                          #
-                        </TableHead>
-                        {columnEntries.map(({ value: column, key }) => (
-                          <TableHead
-                            key={key}
-                            className="max-w-72 align-top font-mono text-xs font-semibold"
-                          >
-                            {column}
-                          </TableHead>
-                        ))}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rowEntries.map(
-                        ({ value: row, key: rowKey }, rowIndex) => (
-                          <TableRow
-                            key={rowKey}
-                            className="odd:bg-card even:bg-muted/20"
-                          >
-                            <TableCell className="sticky left-0 bg-inherit text-right font-mono text-xs text-muted-foreground">
-                              {rowIndex + 1}
-                            </TableCell>
-                            {columnEntries.map(
-                              ({ key: columnKey }, columnIndex) => (
-                                <TableCell
-                                  key={`${rowKey}-${columnKey}`}
-                                  className="max-w-80 font-mono text-xs leading-5 break-all whitespace-pre-wrap"
-                                >
-                                  {formatCell(row[columnIndex])}
-                                </TableCell>
-                              )
-                            )}
+                  result.rows.length > 0 ? (
+                    <div className="max-h-[65svh] overflow-auto">
+                      <Table
+                        aria-label="Resultados da consulta SQL"
+                        className="min-w-max"
+                      >
+                        <TableHeader className="sticky top-0 z-10 bg-muted">
+                          <TableRow className="hover:bg-muted">
+                            <TableHead className="sticky left-0 z-20 w-14 bg-muted text-right font-mono text-xs text-muted-foreground">
+                              #
+                            </TableHead>
+                            {columnEntries.map(({ value: column, key }) => (
+                              <TableHead
+                                key={key}
+                                className="max-w-72 align-top font-mono text-xs font-semibold"
+                              >
+                                {column}
+                              </TableHead>
+                            ))}
                           </TableRow>
-                        )
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              ) : (
-                <Empty className="min-h-56 border-0">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <Search aria-hidden="true" />
-                    </EmptyMedia>
-                    <EmptyTitle>Nenhum registro encontrado</EmptyTitle>
-                    <EmptyDescription>
-                      Ajuste o RITM ou a consulta SQL e tente novamente.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              )
-            ) : (
-              <div role="alert" className="flex flex-col gap-3 p-5">
-                <p className="font-medium text-destructive">
-                  A consulta não foi concluída
-                </p>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {result.error}
-                </p>
-                {result.diagnostic ? (
-                  <p className="font-mono text-xs text-muted-foreground">
-                    HTTP {result.diagnostic.httpStatus ?? "—"} ·{" "}
-                    {result.diagnostic.errorCode ?? "sem código"}
-                    {result.diagnostic.requestId
-                      ? ` · ID ${result.diagnostic.requestId}`
-                      : ""}
-                  </p>
-                ) : null}
-              </div>
-            )}
+                        </TableHeader>
+                        <TableBody>
+                          {rowEntries.map(
+                            ({ value: row, key: rowKey }, rowIndex) => (
+                              <TableRow
+                                key={rowKey}
+                                className="odd:bg-card even:bg-muted/20"
+                              >
+                                <TableCell className="sticky left-0 bg-inherit text-right font-mono text-xs text-muted-foreground">
+                                  {rowIndex + 1}
+                                </TableCell>
+                                {columnEntries.map(
+                                  ({ key: columnKey }, columnIndex) => (
+                                    <TableCell
+                                      key={`${rowKey}-${columnKey}`}
+                                      className="max-w-80 font-mono text-xs leading-5 break-all whitespace-pre-wrap"
+                                    >
+                                      {formatCell(row[columnIndex])}
+                                    </TableCell>
+                                  )
+                                )}
+                              </TableRow>
+                            )
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  ) : (
+                    <Empty className="min-h-56 border-0">
+                      <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                          <Search aria-hidden="true" />
+                        </EmptyMedia>
+                        <EmptyTitle>Nenhum registro encontrado</EmptyTitle>
+                        <EmptyDescription>
+                          Ajuste o RITM ou a consulta SQL e tente novamente.
+                        </EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  )
+                ) : (
+                  <div role="alert" className="flex flex-col gap-3 p-5">
+                    <p className="font-medium text-destructive">
+                      A consulta não foi concluída
+                    </p>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {result.error}
+                    </p>
+                    {result.diagnostic ? (
+                      <p className="font-mono text-xs text-muted-foreground">
+                        HTTP {result.diagnostic.httpStatus ?? "—"} ·{" "}
+                        {result.diagnostic.errorCode ?? "sem código"}
+                        {result.diagnostic.requestId
+                          ? ` · ID ${result.diagnostic.requestId}`
+                          : ""}
+                      </p>
+                    ) : null}
+                  </div>
+                )}
 
-            <Separator />
-            <div className="flex flex-col gap-1 bg-muted/20 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-5">
-              <span className="flex items-center gap-2">
-                <ShieldCheck aria-hidden="true" />
-                Consulta limitada à tabela SIGAC autorizada
-              </span>
-              {result.ok ? (
-                <span>
-                  {result.columns.length} colunas · máximo de 100 linhas por
-                  execução
-                </span>
-              ) : (
-                <span>O filtro de segurança N2 permanece ativo</span>
-              )}
-            </div>
-          </Card>
-        </section>
+                <Separator />
+                <div className="flex flex-col gap-1 bg-muted/20 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                  <span className="flex items-center gap-2">
+                    <ShieldCheck aria-hidden="true" />
+                    Consulta limitada à tabela SIGAC autorizada
+                  </span>
+                  {result.ok ? (
+                    <span>
+                      {result.columns.length} colunas · máximo de 100 linhas por
+                      execução
+                    </span>
+                  ) : (
+                    <span>O filtro de segurança N2 permanece ativo</span>
+                  )}
+                </div>
+              </Card>
+            </section>
+          </div>
+        </div>
       </div>
     </main>
   )
