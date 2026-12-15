@@ -35,6 +35,15 @@ function hasRitmNumber(request: PendingServiceNowRitm) {
   return value !== null && value !== undefined && String(value).trim() !== ""
 }
 
+function getRequestFingerprint(request: PendingServiceNowRitm) {
+  const serializedRequest = JSON.stringify(request)
+  let hash = 2166136261
+  for (let index = 0; index < serializedRequest.length; index += 1) {
+    hash = Math.imul(hash ^ serializedRequest.charCodeAt(index), 16777619)
+  }
+  return (hash >>> 0).toString(36)
+}
+
 function formatRequestDate(value: unknown) {
   const text = displayValue(value)
   if (text === "—") return text
@@ -79,6 +88,7 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
       request.mesa_atendimento,
     ].some((value) => displayValue(value).toLocaleLowerCase("pt-BR").includes(normalizedFilter)))
   }, [filter, requestsWithRitmNumber])
+  const rowKeyOccurrences = new Map<string, number>()
 
   return (
     <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
@@ -137,9 +147,12 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
               <TableBody>
                 {filteredRequests.map((request) => {
                   const ritmNumber = displayValue(request.IDENTIFICADOR_PAI)
+                  const baseRowKey = `${ritmNumber}-${getRequestFingerprint(request)}`
+                  const occurrence = rowKeyOccurrences.get(baseRowKey) ?? 0
+                  rowKeyOccurrences.set(baseRowKey, occurrence + 1)
                   const isSelected = selectedRequest === request
                   return (
-                    <TableRow key={ritmNumber} tabIndex={0} aria-selected={isSelected} onClick={() => setSelectedRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRequest(request) } }} className="cursor-pointer transition-colors hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
+                    <TableRow key={`${baseRowKey}-${occurrence}`} tabIndex={0} aria-selected={isSelected} onClick={() => setSelectedRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRequest(request) } }} className="cursor-pointer transition-colors hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
                       <TableCell className="font-mono font-semibold">{ritmNumber}</TableCell>
                       <TableCell><Badge variant="outline">{displayValue(request.Status)}</Badge></TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.Atendente)}>{displayValue(request.Atendente)}</TableCell>
