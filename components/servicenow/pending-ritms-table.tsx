@@ -122,16 +122,16 @@ export function PendingRitmsTable({ requests, page, hasNext, onPageChange, onRef
               <TableCaption className="sr-only">RITMs pendentes. Selecione uma linha para consultar os dados do formulário e as notas de trabalho.</TableCaption>
               <TableHeader>
                 <TableRow className="bg-petrobras-green/5 hover:bg-petrobras-green/5">
-                  <TableHead>IDENTIFICADOR_PAI</TableHead>
+                  <TableHead>********</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Atendente</TableHead>
-                  <TableHead>cat_operacional_n2</TableHead>
-                  <TableHead>cat_operacional_n3</TableHead>
-                  <TableHead>mesa_atendimento</TableHead>
-                  <TableHead>motivo_cancelamento</TableHead>
-                  <TableHead>impacto</TableHead>
-                  <TableHead>data_atualizacao</TableHead>
-                  <TableHead>data_registro</TableHead>
+                  <TableHead>Solicitação</TableHead>
+                  <TableHead>Operacional</TableHead>
+                  <TableHead>Mesa</TableHead>
+                  <TableHead>Motivo Canc.</TableHead>
+                  <TableHead>Impacto</TableHead>
+                  <TableHead>Dt. Atualização</TableHead>
+                  <TableHead>Dt. Registro</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
