@@ -92,8 +92,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
     if (!manualRequest || !hasRitmNumber(manualRequest)) return null
     const normalizedFilter = filter.trim().toLocaleLowerCase("pt-BR")
     if (!normalizedFilter) return manualRequest
-    return [manualRequest.IDENTIFICADOR_PAI, manualRequest.Status, manualRequest.Atendente, manualRequest.cat_operacional_n2, manualRequest.cat_operacional_n3]
-      .some((value) => displayValue(value).toLocaleLowerCase("pt-BR").includes(normalizedFilter))
+    return displayValue(manualRequest.IDENTIFICADOR_PAI).toLocaleLowerCase("pt-BR").includes(normalizedFilter)
       ? manualRequest
       : null
   }, [filter, manualRequest])
@@ -119,12 +118,12 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
       <CardContent className="flex flex-col gap-3 p-3 sm:p-4">
         {error ? <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <Badge variant="secondary" className="w-fit">{requestsWithRitmNumber.length} registro{requestsWithRitmNumber.length === 1 ? "" : "s"} nesta página · até 15</Badge>
+          <Badge variant="secondary" className="w-fit">{visibleRequests.length} registro{visibleRequests.length === 1 ? "" : "s"} nesta página · até 15</Badge>
           <div className="flex w-full flex-col gap-2 sm:w-80">
-            <label htmlFor="pending-ritm-filter" className="text-xs font-medium">Filtrar nesta página</label>
+            <label htmlFor="pending-ritm-filter" className="text-xs font-medium">{manualRequest ? "Filtrar por RITM" : "Filtrar nesta página"}</label>
             <div className="relative">
               <SearchIcon aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input id="pending-ritm-filter" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="RITM, status, atendente ou categoria" className="h-9 rounded-lg border-petrobras-green/20 bg-background pl-9 text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
+              <Input id="pending-ritm-filter" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={manualRequest ? "Número do RITM" : "RITM, status, atendente ou categoria"} className="h-9 rounded-lg border-petrobras-green/20 bg-background pl-9 text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
             </div>
           </div>
         </div>
