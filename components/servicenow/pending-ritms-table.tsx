@@ -248,8 +248,8 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
           <section aria-label={`Detalhes do ${displayValue(selectedRequest.IDENTIFICADOR_PAI)}`} className="flex flex-col gap-3 border-t border-border/70 pt-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h3 className="text-base font-semibold tracking-tight">Dados do formulário</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Campos e valores disponíveis nesta solicitação.</p>
+                <h3 className="text-sm font-semibold tracking-tight">Dados do formulário</h3>
+                <p className="mt-1 text-xs text-muted-foreground">Campos e valores disponíveis nesta solicitação.</p>
               </div>
               <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-medium">
                 {selectedFormFields.length} {selectedFormFields.length === 1 ? "campo" : "campos"}
@@ -258,12 +258,12 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
 
             {selectedFormFields.length > 0 ? (
               <div className="overflow-hidden rounded-xl border border-petrobras-green/15 bg-background shadow-sm">
-                <Table className="table-fixed [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal">
+                <Table className="table-fixed text-xs [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal [&_td]:text-xs">
                   <TableCaption className="sr-only">Campos do formulário do RITM {displayValue(selectedRequest.IDENTIFICADOR_PAI)}.</TableCaption>
                   <TableHeader>
                     <TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5">
-                      <TableHead className="w-1/3">Label</TableHead>
-                      <TableHead>Display</TableHead>
+                      <TableHead className="w-1/3">Tipo</TableHead>
+                      <TableHead>Valor</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -277,7 +277,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
                 </Table>
               </div>
             ) : (
-              <p className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
+              <p className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-6 text-center text-xs text-muted-foreground">
                 Nenhum campo de formulário disponível para este RITM.
               </p>
             )}

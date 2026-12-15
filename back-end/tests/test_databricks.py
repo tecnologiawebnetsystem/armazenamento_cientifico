@@ -264,7 +264,7 @@ async def test_databricks_query_uses_backend_settings_and_parameterized_ritm(mon
 @pytest.mark.asyncio
 async def test_pending_ritm_page_returns_at_most_fifteen_and_detects_next_page(monkeypatch):
     async def return_records(_ritm=None, sql_input=None):
-        assert "WHERE Status <> 'Closed Complete'" in sql_input
+        assert "WHERE Status NOT IN ('Closed Complete', 'Closed Incomplete')" in sql_input
         assert "AND IDENTIFICADOR_PAI IS NOT NULL" in sql_input
         assert "AND IDENTIFICADOR_PAI <> ''" in sql_input
         assert "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI DESC LIMIT 16 OFFSET 15" in sql_input
