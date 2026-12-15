@@ -19,7 +19,7 @@ import { RitmAuditTimeline } from "@/components/servicenow/ritm-audit-timeline"
 import { RitmValidationChecklist, type RitmValidationCheck } from "@/components/servicenow/ritm-validation-checklist"
 import { RitmWorkflow, type WorkflowStep } from "@/components/servicenow/ritm-workflow"
 import { ApiError, recordAuditEvent as persistAuditEvent } from "@/lib/api-client"
-import { serviceNowGateway, type PendingServiceNowRitm, type ServiceNowAuditEntry, type ServiceNowGateway, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm, validateServiceNowRitmPayload } from "@/lib/servicenow"
+import { serviceNowGateway, type PendingServiceNowRitm, type ServiceNowAuditEntry, type ServiceNowGateway, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm } from "@/lib/servicenow"
 
 const statusVariant = (status: ServiceNowRitm["status"]) => status === "Concluído" ? "secondary" as const : status === "Falha" ? "destructive" as const : "outline" as const
 
@@ -27,33 +27,9 @@ function formatTimestamp(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
 }
 
-function toManualPendingRitm(request: ServiceNowRitm): PendingServiceNowRitm {
-  return {
-    IDENTIFICADOR_PAI: request.ritmNumber,
-    Status: request.status,
-    Atendente: null,
-    cat_operacional_n2: request.requestNumber,
-    cat_operacional_n3: null,
-    mesa_atendimento: null,
-    motivo_cancelamento: null,
-    impacto: null,
-    data_atualizacao: null,
-    data_registro: request.requestedAt,
-    dados_formulario: {
-      solicitante: request.requestedBy,
-      areaDeRede: request.networkArea,
-      responsaveis: request.responsibles,
-      gruposDeAcesso: request.accessGroups,
-    },
-    notas_de_trabalho: null,
-    origemConsultaManual: true,
-  }
-}
-
 export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: ServiceNowGateway } = {}) {
   const [ritmNumber, setRitmNumber] = useState("")
   const [activeRitm, setActiveRitm] = useState<ServiceNowRitm | null>(null)
-  const [manualRitmDetails, setManualRitmDetails] = useState<ServiceNowRitm | null>(null)
   const [isSearching, setIsSearching] = useState(false)
   const [autoStartedFromQueue, setAutoStartedFromQueue] = useState(false)
   const [queryMessage, setQueryMessage] = useState("")
@@ -152,21 +128,8 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
       if (historyLoaded) void loadQueryLogs()
     }).catch(() => undefined)
 
-    const selectedManualDetails = request.origemConsultaManual && manualRitmDetails?.ritmNumber.trim().toUpperCase() === selectedRitm
-      ? manualRitmDetails
-      : null
-    if (!selectedManualDetails) {
-      setActiveRitm(null)
-      return
-    }
-    setActiveRitm(selectedManualDetails)
-    setTicketStatus(selectedManualDetails.status)
+    setActiveRitm(null)
     setAutoStartedFromQueue(false)
-    requestAnimationFrame(() => {
-      const target = document.getElementById("ritm-details")
-      target?.scrollIntoView({ behavior: "smooth", block: "start" })
-      target?.focus({ preventScroll: true })
-    })
   }
 
   async function loadRitmDetails(value: string) {
@@ -184,32 +147,21 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     setQueryMessage("")
     setActiveRitm(null)
     setManualRitmRow(null)
-    setManualRitmDetails(null)
     setOperationRuns({})
     setAuditEvents([])
     setTicketStatus("Aberto")
     attemptCounts.current = {}
     try {
-      const response: unknown = await gateway.findRitm(normalizedRitm)
-      const validation = response === null ? null : validateServiceNowRitmPayload(response)
-      const request = validation?.data ?? null
-      if (response !== null && !request) {
-        setQueryMessage(`A resposta do ServiceNow não passou na validação: ${validation?.issues.join(" ")}`)
-        return
-      }
+      const request = await gateway.findRitm(normalizedRitm)
       if (request) {
-        setManualRitmRow(toManualPendingRitm(request))
-        setManualRitmDetails(request)
+        setManualRitmRow({ ...request, origemConsultaManual: true })
       } else {
         setQueryMessage("RITM não localizado. Confira o número e tente novamente.")
       }
     } catch (error) {
-      const isPendingServiceNowContract = error instanceof ApiError && error.status === 503 && error.message.includes("contrato oficial da API pendente")
-      const message = isPendingServiceNowContract
-        ? "A pesquisa ainda não está disponível: o backend aguarda a configuração do contrato oficial da API do ServiceNow. Nenhum RITM foi retornado."
-        : error instanceof ApiError
-          ? error.message
-          : "O serviço não respondeu à consulta. Verifique a integração antes de tentar novamente."
+      const message = error instanceof ApiError
+        ? error.message
+        : "O serviço não respondeu à consulta. Verifique a integração antes de tentar novamente."
       setQueryMessage(message)
     } finally {
       setIsSearching(false)

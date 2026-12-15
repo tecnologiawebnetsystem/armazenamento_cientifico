@@ -12,7 +12,7 @@ import type {
   PlatformCatalogs,
   PlatformContext,
 } from "@/lib/types"
-import type { PendingServiceNowRitmPage, ServiceNowAccessOperationResult, ServiceNowQueryLog, ServiceNowRitm, ServiceNowTicketUpdateResult } from "@/lib/servicenow"
+import type { PendingServiceNowRitm, PendingServiceNowRitmPage, ServiceNowAccessOperationResult, ServiceNowQueryLog, ServiceNowTicketUpdateResult } from "@/lib/servicenow"
 
 const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim()
 // No desenvolvimento, chamadas relativas passam pelo rewrite do Next e evitam CORS entre :3000 e :8080.
@@ -85,7 +85,7 @@ export function isApiError(error: unknown, status?: number): error is ApiError {
 }
 
 export async function queryServiceNowRitm(ritmNumber: string) {
-  return request<ServiceNowRitm>(`/api/servicenow/ritms/${encodeURIComponent(ritmNumber)}/query`, { method: "POST" })
+  return request<PendingServiceNowRitm | null>(`/api/servicenow/ritms/${encodeURIComponent(ritmNumber)}/query`, { method: "POST" })
 }
 
 export async function getPendingServiceNowRitms(page = 1) {

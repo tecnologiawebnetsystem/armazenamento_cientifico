@@ -137,41 +137,12 @@ export type PendingServiceNowRitmPage = {
 }
 
 export interface ServiceNowGateway {
-  findRitm(ritmNumber: string): Promise<ServiceNowRitm | null>
+  findRitm(ritmNumber: string): Promise<PendingServiceNowRitm | null>
   listPendingRitms(page: number): Promise<PendingServiceNowRitmPage>
   listQueryLogs(): Promise<ServiceNowQueryLog[]>
   listAuditEvents(): Promise<ServiceNowAuditEntry[]>
   processAccessOperation(input: ServiceNowAccessOperationRequest): Promise<ServiceNowAccessOperationResult>
   updateRitmStatus(input: ServiceNowTicketUpdateRequest): Promise<ServiceNowTicketUpdateResult>
-}
-
-const validRequestStatuses = new Set<ServiceNowRequestStatus>(["Aberto", "Em processamento", "Concluído", "Falha"])
-const validPermissions = new Set<ServiceNowAccessGroup["permission"]>(["Leitura", "Leitura e gravação"])
-
-export function validateServiceNowRitmPayload(payload: unknown): { data: ServiceNowRitm | null; issues: string[] } {
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    return { data: null, issues: ["A resposta do ServiceNow não é um objeto válido."] }
-  }
-
-  const request = payload as Partial<ServiceNowRitm>
-  const issues: string[] = []
-  if (typeof request.ritmNumber !== "string" || !/^RITM\d{5,}$/i.test(request.ritmNumber)) issues.push("Número do RITM ausente ou inválido.")
-  if (typeof request.requestNumber !== "string" || !request.requestNumber.trim()) issues.push("Número da solicitação ausente.")
-  if (typeof request.requestedBy !== "string" || !request.requestedBy.trim()) issues.push("Solicitante ausente.")
-  if (typeof request.requestedAt !== "string" || Number.isNaN(Date.parse(request.requestedAt))) issues.push("Data da solicitação ausente ou inválida.")
-  if (!validRequestStatuses.has(request.status as ServiceNowRequestStatus)) issues.push("Status do RITM não reconhecido.")
-  if (!request.networkArea || typeof request.networkArea !== "object") {
-    issues.push("Dados da área de rede ausentes.")
-  } else {
-    if (typeof request.networkArea.name !== "string" || !request.networkArea.name.trim()) issues.push("Nome da área de rede ausente.")
-    if (typeof request.networkArea.path !== "string" || !request.networkArea.path.trim()) issues.push("Caminho da área de rede ausente.")
-    if (typeof request.networkArea.responsibleArea !== "string" || !request.networkArea.responsibleArea.trim()) issues.push("Área responsável ausente.")
-    if (!Array.isArray(request.networkArea.attributes) || request.networkArea.attributes.length === 0 || request.networkArea.attributes.some((attribute) => !attribute || typeof attribute.label !== "string" || !attribute.label.trim() || typeof attribute.value !== "string" || !attribute.value.trim())) issues.push("Atributos necessários da área de rede ausentes ou inválidos.")
-  }
-  if (!Array.isArray(request.responsibles) || request.responsibles.length === 0 || request.responsibles.some((person) => !person || typeof person.name !== "string" || !person.name.trim() || typeof person.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email) || typeof person.role !== "string" || !person.role.trim())) issues.push("A lista de responsáveis está vazia ou possui nome, e-mail ou função inválidos.")
-  if (!Array.isArray(request.accessGroups) || request.accessGroups.length === 0 || request.accessGroups.some((group) => !group || typeof group.id !== "string" || !group.id || typeof group.name !== "string" || !group.name.trim() || !validPermissions.has(group.permission) || !["concessao", "revogacao"].includes(group.operation) || !Number.isInteger(group.members) || group.members < 0)) issues.push("A lista de grupos está vazia ou possui atributos inválidos.")
-
-  return { data: issues.length === 0 ? request as ServiceNowRitm : null, issues }
 }
 
 function durationLabel(durationMs: number) {
