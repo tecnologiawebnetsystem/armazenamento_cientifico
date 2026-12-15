@@ -75,6 +75,13 @@ class Settings(BaseSettings):
     servicenow_api_token: str = ""
     servicenow_status_map_json: str = ""
     servicenow_timeout_seconds: float = Field(default=20, gt=0, le=60)
+    databricks_tenant_id_aida: str = Field(default="", validation_alias="DATABRICKS_TENANT_ID_AIDA")
+    databricks_server_hostname_aida: str = Field(default="", validation_alias="DATABRICKS_SERVER_HOSTNAME_AIDA")
+    databricks_http_path_aida: str = Field(default="", validation_alias="DATABRICKS_HTTP_PATH_AIDA")
+    databricks_catalog_aida: str = Field(default="", validation_alias="DATABRICKS_CATALOG_AIDA")
+    databricks_schema_aida: str = Field(default="", validation_alias="DATABRICKS_SCHEMA_AIDA")
+    databricks_table_aida: str = Field(default="", validation_alias="DATABRICKS_TABLE_AIDA")
+    databricks_n2_codigo: str = Field(default="", validation_alias="DATABRICKS_N2_CODIGO")
     cav4_enabled: bool = False
     cav4_base_url: str = Field(default="", validation_alias=AliasChoices("CA_API_BASE_URL", "CAV4_BASE_URL"))
     oidc_discovery_url: str = ""
