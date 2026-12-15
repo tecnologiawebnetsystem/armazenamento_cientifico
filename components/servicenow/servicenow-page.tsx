@@ -35,6 +35,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
   const [autoStartedFromQueue, setAutoStartedFromQueue] = useState(false)
   const [queryMessage, setQueryMessage] = useState("")
   const [activeTab, setActiveTab] = useState("consulta")
+  const [pendingRitmsPage, setPendingRitmsPage] = useState(1)
   const [queryLogs, setQueryLogs] = useState<ServiceNowQueryLog[]>([])
   const [persistedAuditEvents, setPersistedAuditEvents] = useState<ServiceNowAuditEntry[]>([])
   const [isLoadingLogs, setIsLoadingLogs] = useState(false)
@@ -87,10 +88,10 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     .filter((event, index, events) => events.findIndex((candidate) => candidate.id === event.id) === index)
     .filter((event) => event.ritmNumber.toLowerCase().includes(historyRitmFilter.trim().toLowerCase())), [auditEvents, persistedAuditEvents, historyRitmFilter])
 
-  const { data: pendingRitms = [], error: pendingRitmsError, isLoading: isLoadingPendingRitms, mutate: refreshPendingRitms } = useSWR(
-    ["servicenow", "pending-ritms"],
-    () => gateway.listPendingRitms(),
-    { revalidateOnFocus: false },
+  const { data: pendingRitms = { items: [], page: pendingRitmsPage, limit: 15 as const, hasNext: false }, error: pendingRitmsError, isValidating: isLoadingPendingRitms, mutate: refreshPendingRitms } = useSWR(
+    ["servicenow", "pending-ritms", pendingRitmsPage],
+    () => gateway.listPendingRitms(pendingRitmsPage),
+    { revalidateOnFocus: false, keepPreviousData: true },
   )
 
   function recordAuditEvent(input: Omit<ServiceNowAuditEntry, "id" | "timestamp" | "actor">) {
@@ -324,7 +325,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
         </TabsList>
 
         <TabsContent value="consulta" className="flex flex-col gap-3">
-          <PendingRitmsTable requests={pendingRitms} onOpenRitm={openRitmFromQueue} onRefresh={() => void refreshPendingRitms()} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila do ServiceNow." : ""} />
+          <PendingRitmsTable requests={pendingRitms.items} page={pendingRitms.page} hasNext={pendingRitms.hasNext} onPageChange={setPendingRitmsPage} onOpenRitm={openRitmFromQueue} onRefresh={() => void refreshPendingRitms()} isRefreshing={isLoadingPendingRitms} error={pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
 
           <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
             <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 gap-1 px-4 py-3">

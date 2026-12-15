@@ -11,6 +11,7 @@ from app.modules.databricks.service import (
     _configuration,
     _normalize_ritm,
     get_databricks_records,
+    get_pending_ritms_page,
 )
 
 
@@ -259,6 +260,40 @@ async def test_databricks_query_uses_backend_settings_and_parameterized_ritm(mon
     }
 
 
+@pytest.mark.asyncio
+async def test_pending_ritm_page_returns_at_most_fifteen_and_detects_next_page(monkeypatch):
+    async def return_records(_ritm=None, sql_input=None):
+        assert "WHERE Status <> 'Closed Complete'" in sql_input
+        assert "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI DESC LIMIT 16 OFFSET 15" in sql_input
+        return {
+            "ok": True,
+            "columns": ["IDENTIFICADOR_PAI", "Status"],
+            "rows": [[f"RITM{index:05d}", "Em andamento"] for index in range(16)],
+            "sql": sql_input,
+        }
+
+    monkeypatch.setattr(
+        "app.modules.databricks.service._configuration",
+        lambda: {
+            "catalog": "catalog_prd",
+            "schema": "itsm_consumo",
+            "table": "vw_itsm_chamados",
+            "n2_codigo": "n2-code",
+        },
+    )
+    monkeypatch.setattr(
+        "app.modules.databricks.service.get_databricks_records", return_records
+    )
+
+    page = await get_pending_ritms_page(2)
+
+    assert page["page"] == 2
+    assert page["limit"] == 15
+    assert page["hasNext"] is True
+    assert len(page["items"]) == 15
+    assert page["items"][0]["IDENTIFICADOR_PAI"] == "RITM00000"
+
+
 def test_custom_select_is_rewritten_with_mandatory_n2_scope_and_parameters():
     config = {
         "catalog": "catalog_prd",
@@ -269,7 +304,7 @@ def test_custom_select_is_rewritten_with_mandatory_n2_scope_and_parameters():
     sql = (
         "SELECT IDENTIFICADOR_PAI, STATUS FROM `catalog_prd`.`itsm_consumo`.`vw_itsm_chamados`\n"
         "WHERE IDENTIFICADOR_PAI = 'RITM12345' AND STATUS IS NOT NULL\n"
-        "ORDER BY IDENTIFICADOR_PAI DESC LIMIT 25"
+        "ORDER BY IDENTIFICADOR_PAI DESC LIMIT 25 OFFSET 50"
     )
 
     statement, parameters, display_sql = _build_safe_statement(config, sql, None)
@@ -281,7 +316,7 @@ def test_custom_select_is_rewritten_with_mandatory_n2_scope_and_parameters():
     assert "`CAT_OPERACIONAL_N2_CODIGO` = :n2_codigo" in statement
     assert "`IDENTIFICADOR_PAI` = :filter_0" in statement
     assert "`STATUS` IS NOT NULL" in statement
-    assert statement.endswith("ORDER BY `IDENTIFICADOR_PAI` DESC LIMIT 25")
+    assert statement.endswith("ORDER BY `IDENTIFICADOR_PAI` DESC LIMIT 25 OFFSET 50")
     assert parameters == [
         {"name": "n2_codigo", "value": "n2-code", "type": "STRING"},
         {"name": "filter_0", "value": "RITM12345", "type": "STRING"},

@@ -10,6 +10,8 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 DEFAULT_ROWS = 20
 MAX_ROWS = 100
+MAX_OFFSET = 1_000_000
+PENDING_RITM_PAGE_SIZE = 15
 MAX_RITM_LENGTH = 128
 MAX_QUERY_LENGTH = 4000
 TENANT_PATTERN = re.compile(
@@ -107,7 +109,8 @@ QUERY_PATTERN = re.compile(
     rf"(?P<table>{SQL_IDENTIFIER}(?:\s*\.\s*{SQL_IDENTIFIER}){{0,2}})"
     rf"(?:\s+WHERE\s+(?P<where>.*?))?"
     rf"(?:\s+ORDER\s+BY\s+(?P<order>.*?))?"
-    rf"(?:\s+LIMIT\s+(?P<limit>\d+))?\s*\Z",
+    rf"(?:\s+LIMIT\s+(?P<limit>\d+))?"
+    rf"(?:\s+OFFSET\s+(?P<offset>\d+))?\s*\Z",
     re.IGNORECASE | re.DOTALL,
 )
 PREDICATE_PATTERN = re.compile(
@@ -221,7 +224,7 @@ def _build_safe_statement(
             status_code=422,
             detail=(
                 "A consulta deve ser um SELECT simples da tabela configurada. "
-                "São aceitos WHERE, ORDER BY e LIMIT; comandos de escrita, joins e subconsultas não são permitidos."
+                "São aceitos WHERE, ORDER BY, LIMIT e OFFSET; comandos de escrita, joins e subconsultas não são permitidos."
             ),
         )
 
@@ -264,11 +267,18 @@ def _build_safe_statement(
             status_code=422,
             detail=f"LIMIT deve estar entre 1 e {MAX_ROWS} registros.",
         )
+    offset = int(query_match.group("offset") or 0)
+    if offset > MAX_OFFSET:
+        raise HTTPException(
+            status_code=422,
+            detail=f"OFFSET deve ser menor ou igual a {MAX_OFFSET}.",
+        )
 
     conditions = ["`CAT_OPERACIONAL_N2_CODIGO` = :n2_codigo", *where_clauses]
+    offset_sql = f" OFFSET {offset}" if query_match.group("offset") else ""
     statement = (
         f"SELECT {select_sql} FROM `{config['catalog']}`.`{config['schema']}`.`{config['table']}` "
-        f"WHERE {' AND '.join(conditions)}{order_sql} LIMIT {limit}"
+        f"WHERE {' AND '.join(conditions)}{order_sql} LIMIT {limit}{offset_sql}"
     )
     parameters = [
         {"name": "n2_codigo", "value": config["n2_codigo"], "type": "STRING"},
@@ -453,3 +463,55 @@ async def get_databricks_records(
         for index in range(column_count)
     ]
     return {"ok": True, "columns": columns, "rows": rows, "sql": display_sql}
+
+
+PENDING_RITM_COLUMNS = (
+    "IDENTIFICADOR_PAI",
+    "Status",
+    "Atendente",
+    "cat_operacional_n2",
+    "cat_operacional_n3",
+    "mesa_atendimento",
+    "motivo_cancelamento",
+    "impacto",
+    "data_atualizacao",
+    "data_registro",
+    "dados_formulario",
+    "notas_de_trabalho",
+)
+
+
+async def get_pending_ritms_page(page: int) -> dict[str, Any]:
+    if page < 1:
+        raise HTTPException(status_code=422, detail="A página deve ser maior ou igual a 1.")
+    offset = (page - 1) * PENDING_RITM_PAGE_SIZE
+    if offset > MAX_OFFSET:
+        raise HTTPException(status_code=422, detail="A página solicitada excede o limite permitido.")
+
+    config = _configuration()
+    projection = ", ".join(PENDING_RITM_COLUMNS)
+    sql = (
+        f"SELECT {projection} FROM `{config['catalog']}`.`{config['schema']}`.`{config['table']}` "
+        "WHERE Status <> 'Closed Complete' "
+        "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI DESC "
+        f"LIMIT {PENDING_RITM_PAGE_SIZE + 1} OFFSET {offset}"
+    )
+    result = await get_databricks_records(sql_input=sql)
+    columns = {name.casefold(): index for index, name in enumerate(result["columns"])}
+    rows = result["rows"]
+    has_next = len(rows) > PENDING_RITM_PAGE_SIZE
+    items = [
+        {
+            field: row[columns[field.casefold()]]
+            if field.casefold() in columns and columns[field.casefold()] < len(row)
+            else None
+            for field in PENDING_RITM_COLUMNS
+        }
+        for row in rows[:PENDING_RITM_PAGE_SIZE]
+    ]
+    return {
+        "items": items,
+        "page": page,
+        "limit": PENDING_RITM_PAGE_SIZE,
+        "hasNext": has_next,
+    }

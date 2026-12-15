@@ -12,7 +12,7 @@ import type {
   PlatformCatalogs,
   PlatformContext,
 } from "@/lib/types"
-import type { ServiceNowAccessOperationResult, ServiceNowQueryLog, ServiceNowRitm, ServiceNowTicketUpdateResult } from "@/lib/servicenow"
+import type { PendingServiceNowRitmPage, ServiceNowAccessOperationResult, ServiceNowQueryLog, ServiceNowRitm, ServiceNowTicketUpdateResult } from "@/lib/servicenow"
 
 const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim()
 // No desenvolvimento, chamadas relativas passam pelo rewrite do Next e evitam CORS entre :3000 e :8080.
@@ -88,8 +88,9 @@ export async function queryServiceNowRitm(ritmNumber: string) {
   return request<ServiceNowRitm>(`/api/servicenow/ritms/${encodeURIComponent(ritmNumber)}/query`, { method: "POST" })
 }
 
-export async function getPendingServiceNowRitms() {
-  return request<ServiceNowRitm[]>("/api/servicenow/ritms/pending")
+export async function getPendingServiceNowRitms(page = 1) {
+  const query = new URLSearchParams({ page: String(page) })
+  return request<PendingServiceNowRitmPage>(`/api/servicenow/ritms/pending?${query}`)
 }
 
 export async function getServiceNowQueryHistory(params: { page?: number; limit?: number; ritmNumber?: string } = {}) {
