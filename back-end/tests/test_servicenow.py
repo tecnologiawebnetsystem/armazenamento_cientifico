@@ -154,12 +154,18 @@ async def test_update_ritm_status_rejects_invalid_reference_before_network(monke
 
 
 @pytest.mark.asyncio
-async def test_query_requires_official_service_now_contract():
-    with pytest.raises(HTTPException) as error:
-        await query_ritm("RITM0012345")
+async def test_query_ritm_reads_record_by_parent_identifier(monkeypatch):
+    async def return_record(ritm_number):
+        assert ritm_number == "RITM0012345"
+        return {"IDENTIFICADOR_PAI": ritm_number, "Status": "Pending"}
 
-    assert error.value.status_code == 503
-    assert "contrato oficial da API pendente" in error.value.detail
+    monkeypatch.setattr(
+        "app.modules.servicenow.service.get_pending_ritm_by_number", return_record
+    )
+
+    result = await query_ritm("ritm0012345")
+
+    assert result == {"IDENTIFICADOR_PAI": "RITM0012345", "Status": "Pending"}
 
 
 @pytest.mark.asyncio

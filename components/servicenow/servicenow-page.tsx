@@ -19,7 +19,7 @@ import { RitmAuditTimeline } from "@/components/servicenow/ritm-audit-timeline"
 import { RitmValidationChecklist, type RitmValidationCheck } from "@/components/servicenow/ritm-validation-checklist"
 import { RitmWorkflow, type WorkflowStep } from "@/components/servicenow/ritm-workflow"
 import { ApiError, recordAuditEvent as persistAuditEvent } from "@/lib/api-client"
-import { serviceNowGateway, type PendingServiceNowRitm, type ServiceNowAuditEntry, type ServiceNowGateway, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm, validateServiceNowRitmPayload } from "@/lib/servicenow"
+import { serviceNowGateway, type PendingServiceNowRitm, type ServiceNowAuditEntry, type ServiceNowGateway, type ServiceNowOperationRun, type ServiceNowQueryLog, type ServiceNowRitm } from "@/lib/servicenow"
 
 const statusVariant = (status: ServiceNowRitm["status"]) => status === "Concluído" ? "secondary" as const : status === "Falha" ? "destructive" as const : "outline" as const
 
@@ -27,33 +27,9 @@ function formatTimestamp(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
 }
 
-function toManualPendingRitm(request: ServiceNowRitm): PendingServiceNowRitm {
-  return {
-    IDENTIFICADOR_PAI: request.ritmNumber,
-    Status: request.status,
-    Atendente: null,
-    cat_operacional_n2: request.requestNumber,
-    cat_operacional_n3: null,
-    mesa_atendimento: null,
-    motivo_cancelamento: null,
-    impacto: null,
-    data_atualizacao: null,
-    data_registro: request.requestedAt,
-    dados_formulario: {
-      solicitante: request.requestedBy,
-      areaDeRede: request.networkArea,
-      responsaveis: request.responsibles,
-      gruposDeAcesso: request.accessGroups,
-    },
-    notas_de_trabalho: null,
-    origemConsultaManual: true,
-  }
-}
-
 export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: ServiceNowGateway } = {}) {
   const [ritmNumber, setRitmNumber] = useState("")
   const [activeRitm, setActiveRitm] = useState<ServiceNowRitm | null>(null)
-  const [manualRitmDetails, setManualRitmDetails] = useState<ServiceNowRitm | null>(null)
   const [isSearching, setIsSearching] = useState(false)
   const [autoStartedFromQueue, setAutoStartedFromQueue] = useState(false)
   const [queryMessage, setQueryMessage] = useState("")
@@ -152,21 +128,8 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
       if (historyLoaded) void loadQueryLogs()
     }).catch(() => undefined)
 
-    const selectedManualDetails = request.origemConsultaManual && manualRitmDetails?.ritmNumber.trim().toUpperCase() === selectedRitm
-      ? manualRitmDetails
-      : null
-    if (!selectedManualDetails) {
-      setActiveRitm(null)
-      return
-    }
-    setActiveRitm(selectedManualDetails)
-    setTicketStatus(selectedManualDetails.status)
+    setActiveRitm(null)
     setAutoStartedFromQueue(false)
-    requestAnimationFrame(() => {
-      const target = document.getElementById("ritm-details")
-      target?.scrollIntoView({ behavior: "smooth", block: "start" })
-      target?.focus({ preventScroll: true })
-    })
   }
 
   async function loadRitmDetails(value: string) {
@@ -184,32 +147,21 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     setQueryMessage("")
     setActiveRitm(null)
     setManualRitmRow(null)
-    setManualRitmDetails(null)
     setOperationRuns({})
     setAuditEvents([])
     setTicketStatus("Aberto")
     attemptCounts.current = {}
     try {
-      const response: unknown = await gateway.findRitm(normalizedRitm)
-      const validation = response === null ? null : validateServiceNowRitmPayload(response)
-      const request = validation?.data ?? null
-      if (response !== null && !request) {
-        setQueryMessage(`A resposta do ServiceNow não passou na validação: ${validation?.issues.join(" ")}`)
-        return
-      }
+      const request = await gateway.findRitm(normalizedRitm)
       if (request) {
-        setManualRitmRow(toManualPendingRitm(request))
-        setManualRitmDetails(request)
+        setManualRitmRow({ ...request, origemConsultaManual: true })
       } else {
         setQueryMessage("RITM não localizado. Confira o número e tente novamente.")
       }
     } catch (error) {
-      const isPendingServiceNowContract = error instanceof ApiError && error.status === 503 && error.message.includes("contrato oficial da API pendente")
-      const message = isPendingServiceNowContract
-        ? "A pesquisa ainda não está disponível: o backend aguarda a configuração do contrato oficial da API do ServiceNow. Nenhum RITM foi retornado."
-        : error instanceof ApiError
-          ? error.message
-          : "O serviço não respondeu à consulta. Verifique a integração antes de tentar novamente."
+      const message = error instanceof ApiError
+        ? error.message
+        : "O serviço não respondeu à consulta. Verifique a integração antes de tentar novamente."
       setQueryMessage(message)
     } finally {
       setIsSearching(false)
@@ -358,13 +310,15 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
               <CardDescription className="text-xs">Use a busca manual somente para solicitações que não aparecem na fila. Os dados do chamado e dos acessos são carregados automaticamente.</CardDescription>
             </CardHeader>
             <CardContent className="p-3">
-              <form onSubmit={searchRitm} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <div className="flex min-w-0 flex-1 flex-col gap-2 sm:max-w-2xl">
+              <form onSubmit={searchRitm} className="flex flex-col gap-2">
+                <div className="flex min-w-0 flex-col gap-2">
                   <label htmlFor="ritm-number" className="text-xs font-medium">Número do RITM</label>
-                  <Input id="ritm-number" name="ritmNumber" autoComplete="off" spellCheck={false} placeholder="Ex.: RITM0012345" value={ritmNumber} onChange={(event) => { setRitmNumber(event.target.value.toUpperCase()); if (queryMessage) setQueryMessage("") }} aria-describedby={queryMessage ? "ritm-help ritm-query-message" : "ritm-help"} aria-invalid={queryMessage.startsWith("Informe um número de RITM válido")} className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Input id="ritm-number" name="ritmNumber" autoComplete="off" spellCheck={false} placeholder="Ex.: RITM0012345" value={ritmNumber} onChange={(event) => { setRitmNumber(event.target.value.toUpperCase()); if (queryMessage) setQueryMessage("") }} aria-describedby={queryMessage ? "ritm-help ritm-query-message" : "ritm-help"} aria-invalid={queryMessage.startsWith("Informe um número de RITM válido")} className="h-9 min-w-0 flex-1 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
+                    <Button type="submit" disabled={isSearching} className="h-9 rounded-lg px-4 font-semibold shadow-sm sm:min-w-36"><SearchIcon data-icon="inline-start" />{isSearching ? "Consultando…" : "Consultar RITM"}</Button>
+                  </div>
                   <span id="ritm-help" className="text-xs leading-5 text-muted-foreground">Apenas o identificador é necessário; as demais informações vêm do RITM.</span>
                 </div>
-                <Button type="submit" disabled={isSearching} className="h-9 rounded-lg px-4 font-semibold shadow-sm sm:min-w-36"><SearchIcon data-icon="inline-start" />{isSearching ? "Consultando…" : "Consultar RITM"}</Button>
               </form>
               {queryMessage ? <p id="ritm-query-message" role="alert" aria-live="polite" className="mt-4 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm leading-6 text-destructive">{queryMessage}</p> : null}
             </CardContent>
