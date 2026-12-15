@@ -189,7 +189,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
           </nav>
         </div>
 
-        {selectedRequest && !selectedRequest.origemConsultaManual ? (
+        {selectedRequest ? (
           <section aria-label={`Detalhes do ${displayValue(selectedRequest.IDENTIFICADOR_PAI)}`} className="grid gap-3 border-t border-border/70 pt-4 lg:grid-cols-2">
             <div className="min-w-0 rounded-xl border border-petrobras-green/10 bg-background p-3">
               <h3 className="text-sm font-semibold">Dados do formulário</h3>
