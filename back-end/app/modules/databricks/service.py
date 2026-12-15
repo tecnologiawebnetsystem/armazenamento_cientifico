@@ -113,7 +113,7 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
                 data={
                     "client_id": config["client_id"],
                     "client_secret": config["client_secret"],
-                    "scope": OAUTH_SCOPE,
+                    "scope": config["oauth_scope"],
                     "grant_type": "client_credentials",
                 },
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
@@ -148,7 +148,9 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
                 stage,
                 bool(ritm),
             )
-            ritm_filter = " AND ID_CHAMADO_PAI = :ritm" if ritm else ""
+            ritm_filter = (
+        " AND UPPER(TRIM(CAST(ID_CHAMADO_PAI AS STRING))) = UPPER(:ritm)" if ritm else ""
+    )
             statement = (
                 f"SELECT * FROM `{config['catalog']}`.`{config['schema']}`.`{config['table']}` "
                 "WHERE CAT_OPERACIONAL_N2_CODIGO = :n2_codigo"
