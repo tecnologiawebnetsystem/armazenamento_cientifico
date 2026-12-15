@@ -8,7 +8,6 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.routes.cav4_auth import email_router as email_auth_router
 from app.api.routes.cav4_auth import router as cav4_auth_router
@@ -17,7 +16,7 @@ from app.api.routes.health import router as health_router
 from app.core.config import settings
 from app.core.exceptions import AppException
 from app.core.logging import configure_logging, reset_request_id, set_request_id
-from app.db.session import connect, disconnect, session_factory
+from app.db.session import disconnect, session_factory
 from app.modules.audit.module import router as audit_router
 from app.modules.audit.repository import ActivityLogRepository
 from app.modules.catalogs.module import router as catalogs_router
@@ -87,7 +86,12 @@ def create_app() -> FastAPI:
         request_id = str(uuid4())
         context_token = set_request_id(request_id)
         request.state.correlation_id = request_id
-        logger.info("request_start method=%s path=%s correlation_id=%s", request.method, request.url.path, request_id)
+        logger.info(
+            "request_start method=%s path=%s",
+            request.method,
+            request.url.path,
+            extra={"request_id": request_id, "method": request.method, "path": request.url.path},
+        )
         response = None
         result = "sucesso"
         try:
@@ -130,6 +134,8 @@ def create_app() -> FastAPI:
                         )
                 except Exception:
                     logger.exception("audit_persist_failed correlation_id=%s", request_id)
+            if response is None:
+                reset_request_id(context_token)
         if settings.security_headers_enabled:
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -138,27 +144,52 @@ def create_app() -> FastAPI:
             if settings.environment.lower() == "production":
                 response.headers["Strict-Transport-Security"] = "max-age=63072000"
         response.headers["X-Request-ID"] = request_id
-        logger.info("request_complete method=%s path=%s status=%s duration_ms=%.2f", request.method, request.url.path, response.status_code, (perf_counter() - started_at) * 1000)
+        logger.info(
+            "request_complete method=%s path=%s status=%s duration_ms=%.2f",
+            request.method,
+            request.url.path,
+            response.status_code,
+            (perf_counter() - started_at) * 1000,
+            extra={"request_id": request_id, "method": request.method, "path": request.url.path, "status_code": response.status_code, "duration_ms": round((perf_counter() - started_at) * 1000, 2)},
+        )
         reset_request_id(context_token)
         return response
 
     @application.exception_handler(AppException)
-    async def app_exception_handler(_: Request, exc: AppException):
-        return JSONResponse(status_code=exc.status_code, content={"error": exc.error_code, "message": exc.message, "details": exc.details})
+    async def app_exception_handler(request: Request, exc: AppException):
+        request_id = getattr(request.state, "correlation_id", "-")
+        log = logger.error if exc.status_code >= 500 else logger.warning
+        log(
+            "application_error code=%s status_code=%s method=%s path=%s",
+            exc.error_code,
+            exc.status_code,
+            request.method,
+            request.url.path,
+            extra={"request_id": request_id, "method": request.method, "path": request.url.path, "status_code": exc.status_code, "error_code": exc.error_code},
+        )
+        return JSONResponse(status_code=exc.status_code, headers={"X-Request-ID": request_id}, content={"error": exc.error_code, "message": exc.message, "details": exc.details, "request_id": request_id})
 
     @application.exception_handler(RequestValidationError)
-    async def validation_exception_handler(_: Request, exc: RequestValidationError):
-        return JSONResponse(status_code=422, content={"error": "ValidationError", "message": "Dados de entrada inválidos", "details": {"fields": exc.errors()}})
+    async def validation_exception_handler(request: Request, exc: RequestValidationError):
+        request_id = getattr(request.state, "correlation_id", "-")
+        logger.warning(
+            "request_validation_failed method=%s path=%s error_count=%s",
+            request.method,
+            request.url.path,
+            len(exc.errors()),
+            extra={"request_id": request_id, "method": request.method, "path": request.url.path, "status_code": 422, "error_code": "ValidationError"},
+        )
+        return JSONResponse(status_code=422, headers={"X-Request-ID": request_id}, content={"error": "ValidationError", "message": "Dados de entrada inválidos", "details": {"fields": exc.errors()}, "request_id": request_id})
 
     @application.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception):
         request_id = getattr(request.state, "correlation_id", "-")
         logger.exception(
-            "unhandled_request_error method=%s path=%s error_type=%s correlation_id=%s",
+            "unhandled_request_error method=%s path=%s error_type=%s",
             request.method,
             request.url.path,
             type(exc).__name__,
-            request_id,
+            extra={"request_id": request_id, "method": request.method, "path": request.url.path, "status_code": 500, "error_type": type(exc).__name__},
         )
         message = "Erro interno do servidor" if settings.environment.lower() == "production" else str(exc)
         return JSONResponse(
