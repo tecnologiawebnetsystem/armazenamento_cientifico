@@ -1,12 +1,6 @@
 // oxlint-disable-next-line import/no-unassigned-import -- impede que credenciais do servidor cheguem ao bundle do navegador
 import "server-only"
 
-const DATABRICKS_HOSTNAME = "adb-671799829240675.15.azuredatabricks.net"
-const DATABRICKS_HTTP_PATH = "/sql/1.0/warehouses/1fd972f888afd086"
-const TENANT_ID = "5b6f6241-9a57-4be4-8e50-1dfa72e79a57"
-const CATALOG = "dt0000_prd"
-const SCHEMA = "itsm_consumo"
-const TABLE = "vw_itsm_chamados_a"
 const OAUTH_SCOPE = "https://databricks.azure.net/.default"
 const MAX_ROWS = 10
 
@@ -37,7 +31,55 @@ export type DatabricksQueryResult =
 
 class DatabricksQueryError extends Error {}
 
-async function getAccessToken() {
+type DatabricksConfig = {
+  tenantId: string
+  hostname: string
+  httpPath: string
+  catalog: string
+  schema: string
+  table: string
+}
+
+function getDatabricksConfig(): DatabricksConfig {
+  const config = {
+    tenantId: process.env.DATABRICKS_TENANT_ID_AINDA?.trim() ?? "",
+    hostname: process.env.DATABRICKS_SERVER_HOSTNAME_AINDA?.trim() ?? "",
+    httpPath: process.env.DATABRICKS_HTTP_PATH_AINDA?.trim() ?? "",
+    catalog: process.env.DATABRICKS_CATALOG_AINDA?.trim() ?? "",
+    schema: process.env.DATABRICKS_SCHEMA_AINDA?.trim() ?? "",
+    table: process.env.DATABRICKS_TABLE_AINDA?.trim() ?? "",
+  }
+  const missing = Object.entries(config)
+    .filter(([, value]) => !value)
+    .map(([key]) => key)
+
+  if (missing.length > 0) {
+    throw new DatabricksQueryError(
+      "Configure as seis variáveis DATABRICKS_*_AINDA nas variáveis de ambiente do projeto."
+    )
+  }
+
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      config.tenantId
+    ) ||
+    !/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.azuredatabricks\.net$/i.test(
+      config.hostname
+    ) ||
+    !/^\/sql\/1\.0\/warehouses\/[A-Za-z0-9-]+$/.test(config.httpPath) ||
+    ![config.catalog, config.schema, config.table].every((identifier) =>
+      /^[A-Za-z_][A-Za-z0-9_]*$/.test(identifier)
+    )
+  ) {
+    throw new DatabricksQueryError(
+      "Uma ou mais configurações do Databricks AINDA têm formato inválido. Confira tenant, hostname, HTTP path, catálogo, schema e tabela."
+    )
+  }
+
+  return config
+}
+
+async function getAccessToken(tenantId: string) {
   const clientId = process.env.ENTRA_CLIENT_ID
   const clientSecret = process.env.ENTRA_CLIENT_SECRET
 
@@ -48,7 +90,7 @@ async function getAccessToken() {
   }
 
   const response = await fetch(
-    `https://login.microsoftonline.com/${TENANT_ID}/oauth2/v2.0/token`,
+    `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
     {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -102,7 +144,8 @@ function queryErrorForStatus(status: number) {
 
 export async function getFirstTenDatabricksRecords(): Promise<DatabricksQueryResult> {
   try {
-    const warehouseId = DATABRICKS_HTTP_PATH.match(
+    const config = getDatabricksConfig()
+    const warehouseId = config.httpPath.match(
       /^\/sql\/1\.0\/warehouses\/([A-Za-z0-9-]+)$/
     )?.[1]
 
@@ -112,9 +155,9 @@ export async function getFirstTenDatabricksRecords(): Promise<DatabricksQueryRes
       )
     }
 
-    const accessToken = await getAccessToken()
+    const accessToken = await getAccessToken(config.tenantId)
     const response = await fetch(
-      `https://${DATABRICKS_HOSTNAME}/api/2.0/sql/statements`,
+      `https://${config.hostname}/api/2.0/sql/statements`,
       {
         method: "POST",
         headers: {
@@ -123,9 +166,9 @@ export async function getFirstTenDatabricksRecords(): Promise<DatabricksQueryRes
         },
         body: JSON.stringify({
           warehouse_id: warehouseId,
-          catalog: CATALOG,
-          schema: SCHEMA,
-          statement: `SELECT * FROM \`${CATALOG}\`.\`${SCHEMA}\`.\`${TABLE}\` LIMIT ${MAX_ROWS}`,
+          catalog: config.catalog,
+          schema: config.schema,
+          statement: `SELECT * FROM \`${config.catalog}\`.\`${config.schema}\`.\`${config.table}\` LIMIT ${MAX_ROWS}`,
           wait_timeout: "50s",
           on_wait_timeout: "CANCEL",
           disposition: "INLINE",
