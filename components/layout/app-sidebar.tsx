@@ -59,6 +59,7 @@ const configurationGroups = [
     items: [
       { label: "Status dos projetos", key: "project_statuses" },
       { label: "Áreas responsáveis", key: "responsible_areas" },
+      { label: "Parâmetros", key: "parameters" },
     ],
   },
   {
