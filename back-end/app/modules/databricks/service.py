@@ -21,6 +21,17 @@ HOST_PATTERN = re.compile(
 )
 HTTP_PATH_PATTERN = re.compile(r"^/sql/1\.0/warehouses/[A-Za-z0-9-]+$")
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+CONFIG_ENV_NAMES = {
+    "tenant_id": "DATABRICKS_TENANT_ID_AIDA",
+    "hostname": "DATABRICKS_SERVER_HOSTNAME_AIDA",
+    "http_path": "DATABRICKS_HTTP_PATH_AIDA",
+    "catalog": "DATABRICKS_CATALOG_AIDA",
+    "schema": "DATABRICKS_SCHEMA_AIDA",
+    "table": "DATABRICKS_TABLE_AIDA",
+    "n2_codigo": "DATABRICKS_N2_CODIGO",
+    "client_id": "ENTRA_CLIENT_ID",
+    "client_secret": "ENTRA_CLIENT_SECRET",
+}
 
 
 def _configuration() -> dict[str, str]:
@@ -35,27 +46,36 @@ def _configuration() -> dict[str, str]:
         "client_id": settings.entra_client_id.strip(),
         "client_secret": settings.entra_client_secret.strip(),
     }
-    missing = [key for key, value in config.items() if not value]
+    missing = [CONFIG_ENV_NAMES[key] for key, value in config.items() if not value]
     if missing:
-        logger.error("databricks_configuration_missing fields=%s", ",".join(missing))
+        fields = ",".join(missing)
+        logger.error("databricks_configuration_missing fields=%s", fields)
         raise HTTPException(
             status_code=503,
-            detail="Configuração Databricks incompleta no ambiente do backend.",
+            detail=f"Configuração incompleta. Variáveis ausentes: {', '.join(missing)}.",
+            headers={"X-Diagnostic-Code": "DATABRICKS_CONFIG_MISSING"},
         )
 
-    valid = (
-        TENANT_PATTERN.fullmatch(config["tenant_id"])
-        and HOST_PATTERN.fullmatch(config["hostname"])
-        and HTTP_PATH_PATTERN.fullmatch(config["http_path"])
-        and all(IDENTIFIER_PATTERN.fullmatch(config[key]) for key in ("catalog", "schema", "table"))
-        and len(config["n2_codigo"]) <= MAX_RITM_LENGTH
-        and not _has_control_characters(config["n2_codigo"])
-    )
-    if not valid:
-        logger.error("databricks_configuration_invalid fields=validated_format")
+    invalid = []
+    if not TENANT_PATTERN.fullmatch(config["tenant_id"]):
+        invalid.append("tenant_id")
+    if not HOST_PATTERN.fullmatch(config["hostname"]):
+        invalid.append("hostname")
+    if not HTTP_PATH_PATTERN.fullmatch(config["http_path"]):
+        invalid.append("http_path")
+    for key in ("catalog", "schema", "table"):
+        if not IDENTIFIER_PATTERN.fullmatch(config[key]):
+            invalid.append(key)
+    if len(config["n2_codigo"]) > MAX_RITM_LENGTH or _has_control_characters(config["n2_codigo"]):
+        invalid.append("n2_codigo")
+    if invalid:
+        fields = ",".join(invalid)
+        logger.error("databricks_configuration_invalid fields=%s", fields)
+        invalid_names = ", ".join(CONFIG_ENV_NAMES[key] for key in invalid)
         raise HTTPException(
             status_code=503,
-            detail="Uma ou mais configurações do Databricks têm formato inválido.",
+            detail=f"Formato inválido nas variáveis: {invalid_names}.",
+            headers={"X-Diagnostic-Code": "DATABRICKS_CONFIG_INVALID"},
         )
     return config
 
@@ -81,8 +101,10 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
     ritm = _normalize_ritm(ritm_input)
     warehouse_id = config["http_path"].rsplit("/", 1)[-1]
 
+    stage = "entra_token"
     async with httpx.AsyncClient(timeout=httpx.Timeout(65, connect=10)) as client:
         try:
+            logger.info("databricks_stage_started stage=%s", stage)
             token_response = await client.post(
                 f"https://login.microsoftonline.com/{config['tenant_id']}/oauth2/v2.0/token",
                 data={
@@ -95,11 +117,14 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
             )
             if not token_response.is_success:
                 logger.error(
-                    "databricks_token_request_failed status=%s", token_response.status_code
+                    "databricks_token_request_failed stage=%s status=%s",
+                    stage,
+                    token_response.status_code,
                 )
                 raise HTTPException(
                     status_code=502,
                     detail="O Entra ID não autorizou a conexão com o Databricks. Verifique as credenciais do backend.",
+                    headers={"X-Diagnostic-Code": "ENTRA_TOKEN_REJECTED"},
                 )
             token_payload = token_response.json()
             access_token = (
@@ -110,8 +135,16 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
                 raise HTTPException(
                     status_code=502,
                     detail="O Entra ID não retornou um token de acesso para o Databricks.",
+                    headers={"X-Diagnostic-Code": "ENTRA_TOKEN_INVALID_RESPONSE"},
                 )
 
+            logger.info("databricks_stage_succeeded stage=%s", stage)
+            stage = "sql_statement"
+            logger.info(
+                "databricks_stage_started stage=%s ritm_filter_applied=%s",
+                stage,
+                bool(ritm),
+            )
             ritm_filter = " AND ID_CHAMADO_PAI = :ritm" if ritm else ""
             statement = (
                 f"SELECT * FROM `{config['catalog']}`.`{config['schema']}`.`{config['table']}` "
@@ -143,21 +176,32 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
         except HTTPException:
             raise
         except httpx.TimeoutException as error:
-            logger.error("databricks_request_timed_out error_type=%s", type(error).__name__)
+            logger.error(
+                "databricks_request_timed_out stage=%s error_type=%s",
+                stage,
+                type(error).__name__,
+            )
             raise HTTPException(
                 status_code=504,
                 detail="A conexão com o Databricks excedeu o tempo limite.",
+                headers={"X-Diagnostic-Code": "DATABRICKS_REQUEST_TIMEOUT"},
             ) from error
+
         except httpx.RequestError as error:
-            logger.error("databricks_request_failed error_type=%s", type(error).__name__)
+            logger.error(
+                "databricks_request_failed stage=%s error_type=%s",
+                stage,
+                type(error).__name__,
+            )
             raise HTTPException(
                 status_code=502,
                 detail="Não foi possível conectar ao Entra ID ou ao Databricks.",
+                headers={"X-Diagnostic-Code": "DATABRICKS_REQUEST_FAILED"},
             ) from error
 
     if not query_response.is_success:
         status = query_response.status_code
-        logger.error("databricks_statement_failed status=%s", status)
+        logger.error("databricks_statement_failed stage=sql_statement status=%s", status)
         if status == 401:
             detail = "O Databricks não aceitou o token do Entra ID."
         elif status == 403:
@@ -172,8 +216,16 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
             )
         else:
             detail = "O Databricks não conseguiu executar a consulta."
-        raise HTTPException(status_code=502, detail=detail)
+        raise HTTPException(
+            status_code=502,
+            detail=detail,
+            headers={"X-Diagnostic-Code": "DATABRICKS_SQL_STATEMENT_FAILED"},
+        )
 
+    logger.info(
+        "databricks_stage_succeeded stage=sql_statement status=%s",
+        query_response.status_code,
+    )
     try:
         payload = query_response.json()
     except ValueError as error:
@@ -181,6 +233,7 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
         raise HTTPException(
             status_code=502,
             detail="O Databricks retornou uma resposta inválida.",
+            headers={"X-Diagnostic-Code": "DATABRICKS_RESPONSE_INVALID"},
         ) from error
 
     state = payload.get("status", {}).get("state") if isinstance(payload, dict) else None
@@ -199,7 +252,11 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
             )
         else:
             detail = "O Databricks não concluiu a consulta. Verifique o estado do SQL Warehouse."
-        raise HTTPException(status_code=502, detail=detail)
+        raise HTTPException(
+            status_code=502,
+            detail=detail,
+            headers={"X-Diagnostic-Code": "DATABRICKS_STATEMENT_INCOMPLETE"},
+        )
 
     manifest = payload.get("manifest") or {}
     result = payload.get("result") or {}

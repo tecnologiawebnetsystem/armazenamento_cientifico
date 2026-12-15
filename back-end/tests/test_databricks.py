@@ -18,6 +18,7 @@ def test_databricks_route_requires_a_session():
         response = client.get("/api/databricks/records")
 
     assert response.status_code == 401
+    assert response.headers.get("x-request-id")
 
 
 def test_databricks_route_rejects_unauthorized_role(monkeypatch):
@@ -71,8 +72,52 @@ def test_databricks_missing_configuration_logs_only_missing_names(monkeypatch, c
 
     assert error.value.status_code == 503
     assert "databricks_configuration_missing" in caplog.text
-    assert "tenant_id" in caplog.text
+    assert "DATABRICKS_TENANT_ID_AIDA" in caplog.text
     assert "do-not-log-this-value" not in caplog.text
+    assert "DATABRICKS_TENANT_ID_AIDA" in error.value.detail
+    assert error.value.headers["X-Diagnostic-Code"] == "DATABRICKS_CONFIG_MISSING"
+
+
+def test_databricks_route_returns_safe_diagnostic_headers(monkeypatch):
+    async def provide_analista():
+        return {"id": "user-1", "role": "analista"}
+
+    monkeypatch.setattr(settings, "databricks_tenant_id_aida", "")
+    app.dependency_overrides[get_current_user] = provide_analista
+    try:
+        with TestClient(app) as client:
+            response = client.get("/api/databricks/records")
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+    assert response.status_code == 503
+    assert response.headers.get("x-request-id")
+    assert response.headers["x-diagnostic-code"] == "DATABRICKS_CONFIG_MISSING"
+    assert "DATABRICKS_TENANT_ID_AIDA" in response.json()["detail"]
+
+
+def test_databricks_invalid_hostname_reports_only_variable_name(monkeypatch, caplog):
+    monkeypatch.setattr(
+        settings, "databricks_tenant_id_aida", "5b6f6241-9a57-4be4-8e50-1dfa72e79a57"
+    )
+    monkeypatch.setattr(
+        settings, "databricks_server_hostname_aida", "'adb-test.azuredatabricks.net"
+    )
+    monkeypatch.setattr(settings, "databricks_http_path_aida", "/sql/1.0/warehouses/warehouse-1")
+    monkeypatch.setattr(settings, "databricks_catalog_aida", "catalog_prd")
+    monkeypatch.setattr(settings, "databricks_schema_aida", "itsm_consumo")
+    monkeypatch.setattr(settings, "databricks_table_aida", "vw_itsm_chamados")
+    monkeypatch.setattr(settings, "databricks_n2_codigo", "n2-code")
+    monkeypatch.setattr(settings, "entra_client_id", "test-client-id")
+    monkeypatch.setattr(settings, "entra_client_secret", "test-client-secret")
+
+    with pytest.raises(HTTPException) as error:
+        _configuration()
+
+    assert error.value.status_code == 503
+    assert "DATABRICKS_SERVER_HOSTNAME_AIDA" in error.value.detail
+    assert error.value.headers["X-Diagnostic-Code"] == "DATABRICKS_CONFIG_INVALID"
+    assert "adb-test.azuredatabricks.net" not in caplog.text
 
 
 def test_databricks_ritm_rejects_control_characters():

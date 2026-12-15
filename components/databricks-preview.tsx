@@ -179,6 +179,70 @@ export function DatabricksPreview({
                 {result.error}
               </CardDescription>
             </CardHeader>
+            <CardContent>
+              <section
+                aria-label="Diagnóstico técnico da consulta"
+                className="rounded-lg border bg-muted/30 p-4"
+              >
+                <h2 className="text-sm font-semibold">Diagnóstico técnico</h2>
+                <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+                  <div>
+                    <dt className="text-muted-foreground">Endpoint</dt>
+                    <dd>
+                      <code>GET /api/databricks/records</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Status HTTP</dt>
+                    <dd>
+                      {result.diagnostic?.httpStatus ?? "Sem resposta HTTP"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Código</dt>
+                    <dd>
+                      <code>
+                        {result.diagnostic?.errorCode ?? "Não informado"}
+                      </code>
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-3">
+                    <dt className="text-muted-foreground">ID da requisição</dt>
+                    <dd className="font-mono text-xs break-all">
+                      {result.diagnostic?.requestId ?? "Não recebido"}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  Use o ID da requisição para localizar a tentativa nos logs do
+                  terminal do backend. Nenhum token ou segredo é exibido aqui.
+                </p>
+                {result.diagnostic?.errorCode ===
+                "DATABRICKS_CONFIG_INVALID" ? (
+                  <p className="mt-2 text-sm leading-relaxed">
+                    Revise os formatos no <code>back-end/.env</code>. O hostname
+                    deve ser apenas <code>adb-…azuredatabricks.net</code>, sem
+                    protocolo e sem aspas desemparelhadas; reinicie o backend
+                    depois de editar.
+                  </p>
+                ) : null}
+                {result.diagnostic?.errorCode ===
+                "DATABRICKS_CONFIG_MISSING" ? (
+                  <p className="mt-2 text-sm leading-relaxed">
+                    Confirme se as variáveis indicadas estão no
+                    <code> back-end/.env</code> carregado pelo processo e
+                    reinicie o backend.
+                  </p>
+                ) : null}
+                {result.diagnostic?.errorCode === "BACKEND_UNREACHABLE" ? (
+                  <p className="mt-2 text-sm leading-relaxed">
+                    Confira se a API FastAPI está ativa em
+                    <code> http://localhost:8080</code> e consulte o terminal do
+                    backend.
+                  </p>
+                ) : null}
+              </section>
+            </CardContent>
           </Card>
         )}
       </div>
