@@ -8,7 +8,6 @@ from fastapi import HTTPException
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
-OAUTH_SCOPE = "https://databricks.azure.net/.default"
 MAX_ROWS = 10
 MAX_RITM_LENGTH = 128
 TENANT_PATTERN = re.compile(
@@ -31,6 +30,7 @@ CONFIG_ENV_NAMES = {
     "n2_codigo": "DATABRICKS_N2_CODIGO",
     "client_id": "DATABRICKS_CLIENT_ID",
     "client_secret": "DATABRICKS_CLIENT_SECRET",
+    "oauth_scope": "DATABRICKS_OAUTH_SCOPE",
 }
 
 
@@ -45,6 +45,7 @@ def _configuration() -> dict[str, str]:
         "n2_codigo": settings.databricks_n2_codigo.strip(),
         "client_id": settings.databricks_client_id_aida.strip(),
         "client_secret": settings.databricks_client_secret_aida.strip(),
+        "oauth_scope": settings.databricks_oauth_scope.strip(),
     }
     missing = [CONFIG_ENV_NAMES[key] for key, value in config.items() if not value]
     if missing:
@@ -66,6 +67,8 @@ def _configuration() -> dict[str, str]:
     for key in ("catalog", "schema", "table"):
         if not IDENTIFIER_PATTERN.fullmatch(config[key]):
             invalid.append(key)
+    if len(config["oauth_scope"]) > 512 or _has_control_characters(config["oauth_scope"]):
+        invalid.append("oauth_scope")
     if len(config["n2_codigo"]) > MAX_RITM_LENGTH or _has_control_characters(config["n2_codigo"]):
         invalid.append("n2_codigo")
     if invalid:
@@ -110,7 +113,7 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
                 data={
                     "client_id": config["client_id"],
                     "client_secret": config["client_secret"],
-                    "scope": OAUTH_SCOPE,
+                    "scope": config["oauth_scope"],
                     "grant_type": "client_credentials",
                 },
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
@@ -145,7 +148,9 @@ async def get_first_ten_records(ritm_input: str | None = None) -> dict[str, Any]
                 stage,
                 bool(ritm),
             )
-            ritm_filter = " AND ID_CHAMADO_PAI = :ritm" if ritm else ""
+            ritm_filter = (
+        " AND UPPER(TRIM(CAST(ID_CHAMADO_PAI AS STRING))) = UPPER(:ritm)" if ritm else ""
+    )
             statement = (
                 f"SELECT * FROM `{config['catalog']}`.`{config['schema']}`.`{config['table']}` "
                 "WHERE CAT_OPERACIONAL_N2_CODIGO = :n2_codigo"

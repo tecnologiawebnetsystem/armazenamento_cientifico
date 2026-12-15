@@ -110,6 +110,7 @@ def test_databricks_invalid_hostname_reports_only_variable_name(monkeypatch, cap
     monkeypatch.setattr(settings, "databricks_n2_codigo", "n2-code")
     monkeypatch.setattr(settings, "databricks_client_id_aida", "test-client-id")
     monkeypatch.setattr(settings, "databricks_client_secret_aida", "test-client-secret")
+    monkeypatch.setattr(settings, "databricks_oauth_scope", "scope-test")
 
     with pytest.raises(HTTPException) as error:
         _configuration()
@@ -142,6 +143,7 @@ async def test_databricks_query_uses_backend_settings_and_parameterized_ritm(mon
     monkeypatch.setattr(settings, "databricks_n2_codigo", "n2-code")
     monkeypatch.setattr(settings, "databricks_client_id_aida", "test-client-id")
     monkeypatch.setattr(settings, "databricks_client_secret_aida", "test-client-secret")
+    monkeypatch.setattr(settings, "databricks_oauth_scope", "scope-test")
 
     class Response:
         status_code = 200
@@ -182,9 +184,10 @@ async def test_databricks_query_uses_backend_settings_and_parameterized_ritm(mon
     result = await get_first_ten_records("RITM12345")
 
     assert result == {"ok": True, "columns": ["ID_CHAMADO_PAI"], "rows": [["RITM12345"]]}
+    assert calls[0][1]["data"]["scope"] == "scope-test"
     statement_call = calls[1]
     assert statement_call[0] == "https://adb-123456789.azuredatabricks.net/api/2.0/sql/statements"
-    assert ":ritm" in statement_call[1]["json"]["statement"]
+    assert "UPPER(TRIM(CAST(ID_CHAMADO_PAI AS STRING))) = UPPER(:ritm)" in statement_call[1]["json"]["statement"]
     assert "RITM12345" not in statement_call[1]["json"]["statement"]
     assert statement_call[1]["json"]["parameters"][-1] == {
         "name": "ritm",
