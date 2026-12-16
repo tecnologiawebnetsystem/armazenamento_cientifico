@@ -462,7 +462,7 @@ export function DatabricksPreview({
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
           <aside className="w-full shrink-0 lg:sticky lg:top-4 lg:w-72">
             <Card className="overflow-hidden">
-              <CardHeader className="border-b border-petrobras-green/15 bg-petrobras-green/5 px-4 py-4">
+              <CardHeader className="border-b border-border bg-muted/30 px-4 py-4">
                 <CardTitle className="flex items-center gap-2 text-base">
                   <span className="grid size-8 place-items-center rounded-lg bg-petrobras-green/10 text-petrobras-green">
                     <Database aria-hidden="true" />
@@ -527,7 +527,7 @@ export function DatabricksPreview({
           <div className="flex min-w-0 flex-1 flex-col gap-5">
             <section aria-labelledby="sql-editor-heading">
               <Card className="overflow-hidden">
-                <CardHeader className="gap-3 border-b border-petrobras-blue/15 bg-petrobras-blue/5 px-4 py-4 sm:px-5">
+                <CardHeader className="gap-3 border-b border-border bg-muted/30 px-4 py-4 sm:px-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-col gap-1">
                       <CardTitle
@@ -620,14 +620,14 @@ export function DatabricksPreview({
 
             <section aria-labelledby="results-heading">
               <Card className="overflow-hidden">
-                <CardHeader className="gap-3 border-b border-petrobras-green/15 bg-petrobras-green/5 px-4 py-4 sm:px-5">
+                <CardHeader className="gap-3 border-b border-border bg-muted/30 px-4 py-4 sm:px-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex flex-col gap-1">
                       <CardTitle
                         id="results-heading"
                         className="flex items-center gap-2"
                       >
-                        <span className="grid size-8 place-items-center rounded-lg bg-petrobras-yellow/35 text-petrobras-blue">
+                        <span className="grid size-8 place-items-center rounded-md bg-primary/10 text-primary">
                           <Rows3 aria-hidden="true" />
                         </span>
                         Resultados
@@ -706,9 +706,9 @@ export function DatabricksPreview({
                         aria-label="Resultados da consulta SQL"
                         className="min-w-[64rem] table-fixed"
                       >
-                        <TableHeader className="sticky top-0 z-10 bg-petrobras-blue">
-                          <TableRow className="border-petrobras-yellow/70 hover:bg-petrobras-blue">
-                            <TableHead className="sticky left-0 z-20 w-14 bg-petrobras-blue text-right font-mono text-xs text-primary-foreground">
+                        <TableHeader className="sticky top-0 z-10 bg-muted/95">
+                          <TableRow className="border-border hover:bg-muted/95">
+                            <TableHead className="sticky left-0 z-20 w-14 bg-muted/95 text-right font-mono text-xs text-muted-foreground">
                               #
                             </TableHead>
                             {columnEntries.map(
@@ -718,16 +718,19 @@ export function DatabricksPreview({
                                   <ArrowUpDown
                                     aria-hidden="true"
                                     data-icon="inline-end"
+                                    className="text-muted-foreground"
                                   />
                                 ) : sortState.direction === "asc" ? (
                                   <ArrowUp
                                     aria-hidden="true"
                                     data-icon="inline-end"
+                                    className="text-muted-foreground"
                                   />
                                 ) : (
                                   <ArrowDown
                                     aria-hidden="true"
                                     data-icon="inline-end"
+                                    className="text-muted-foreground"
                                   />
                                 )
 
@@ -741,13 +744,13 @@ export function DatabricksPreview({
                                           : "descending"
                                         : "none"
                                     }
-                                    className="w-64 max-w-64 border-r border-primary-foreground/15 align-middle font-mono text-xs font-semibold text-primary-foreground"
+                                    className="w-64 max-w-64 border-r border-border align-middle font-mono text-xs font-semibold text-foreground"
                                     title={column}
                                   >
-                                    <div className="flex flex-col gap-2 py-1">
+                                    <div className="flex flex-col gap-1.5 py-1">
                                       <button
                                         type="button"
-                                        className="flex items-center justify-between gap-2 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        className="flex items-center justify-between gap-2 rounded-sm text-left text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                         onClick={() => toggleSort(column)}
                                         aria-label={`Ordenar por ${column}${isSorted ? (sortState.direction === "asc" ? ", ordem crescente" : ", ordem decrescente") : ""}`}
                                       >
