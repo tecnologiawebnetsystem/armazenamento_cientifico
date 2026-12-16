@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { PageHeader } from "@/components/shared/page-layout"
 import { useRouter } from "next/navigation"
 import {
@@ -51,7 +51,19 @@ import {
 } from "@/lib/api-client"
 import type { SessionUser } from "@/lib/types"
 
-export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
+type NewProjectFormProps = {
+  currentUser: SessionUser
+  onCancel?: () => void
+  onCreated?: (projectId: string) => void
+  onBusyChange?: (busy: boolean) => void
+}
+
+export function NewProjectForm({
+  currentUser,
+  onCancel,
+  onCreated,
+  onBusyChange,
+}: NewProjectFormProps) {
   const router = useRouter()
   const { areas, isLoading: areasLoading } = useCatalogs()
   const [nome, setNome] = useState("")
@@ -74,6 +86,21 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
     projectId: string
     projectName: string
   } | null>(null)
+
+  const isBusy = isSubmitting || isSyncingNetwork || syncSummary !== null
+
+  useEffect(() => {
+    onBusyChange?.(isBusy)
+  }, [isBusy, onBusyChange])
+
+  function handleSyncSummaryClose() {
+    if (!syncSummary) return
+    if (onCreated) {
+      onCreated(syncSummary.projectId)
+      return
+    }
+    router.push(`/projetos/${syncSummary.projectId}`)
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -206,8 +233,7 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
       <Dialog
         open={syncSummary !== null}
         onOpenChange={(open) => {
-          if (!open && syncSummary)
-            router.push(`/projetos/${syncSummary.projectId}`)
+          if (!open) handleSyncSummaryClose()
         }}
       >
         <DialogContent className="sm:max-w-lg" showCloseButton={false}>
@@ -223,15 +249,33 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
           </DialogHeader>
 
           <DialogFooter>
-            <Button
-              type="button"
-              className="w-full bg-petrobras-green text-primary-foreground hover:bg-petrobras-green/90 sm:w-auto"
-              onClick={() =>
-                syncSummary && router.push(`/projetos/${syncSummary.projectId}`)
-              }
-            >
-              Abrir área de rede
-            </Button>
+            {onCreated ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full sm:w-auto"
+                  onClick={handleSyncSummaryClose}
+                >
+                  Voltar ao atendimento
+                </Button>
+                <Button
+                  type="button"
+                  className="w-full bg-petrobras-green text-primary-foreground hover:bg-petrobras-green/90 sm:w-auto"
+                  onClick={() => syncSummary && router.push(`/projetos/${syncSummary.projectId}`)}
+                >
+                  Abrir área de rede
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="button"
+                className="w-full bg-petrobras-green text-primary-foreground hover:bg-petrobras-green/90 sm:w-auto"
+                onClick={handleSyncSummaryClose}
+              >
+                Abrir área de rede
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -364,7 +408,7 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
               type="button"
               variant="outline"
               className="border-petrobras-green/30 text-petrobras-green hover:bg-petrobras-green/10"
-              onClick={() => router.push("/projetos")}
+              onClick={() => (onCancel ? onCancel() : router.push("/projetos"))}
               disabled={isSubmitting}
             >
               Cancelar
