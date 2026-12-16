@@ -416,7 +416,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
         eyebrow="Integração · ServiceNow"
         title="Central de atendimento ServiceNow"
         description="Gerencie RITMs pendentes, valide solicitações de acesso e acompanhe cada etapa do atendimento."
-        imageSide="left"
+        imageSide="right"
         className="min-h-[180px] gap-2 rounded-xl px-4 py-3 sm:px-5 sm:py-3"
       />
 

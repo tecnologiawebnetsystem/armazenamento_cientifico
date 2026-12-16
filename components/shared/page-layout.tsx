@@ -24,27 +24,21 @@ type PageHeaderProps = {
   description?: string
   actions?: ReactNode
   className?: string
-  variant?: "default" | "administrative"
   imageSide?: "left" | "right"
   imageSrc?: string
   imageLayout?: "side" | "full"
 }
 
-export function PageHeader({ eyebrow, title, description, actions, className, variant = "default", imageSide, imageSrc = "/images/dashboard-team-banner.png", imageLayout = "side" }: PageHeaderProps) {
-  const isAdministrative = variant === "administrative"
+export function PageHeader({ eyebrow, title, description, actions, className, imageSide, imageSrc = "/images/dashboard-team-banner.png", imageLayout = "side" }: PageHeaderProps) {
   const imagePosition = imageSide === "left" ? "left-0" : "right-0"
-  const imageGradient = isAdministrative
-    ? imageSide === "left"
-      ? "bg-gradient-to-r from-petrobras-blue/15 via-petrobras-blue/80 to-petrobras-blue"
-      : "bg-gradient-to-r from-petrobras-blue via-petrobras-blue/80 to-petrobras-blue/15"
-    : imageLayout === "full"
-      ? "bg-gradient-to-r from-card/75 via-card/45 to-transparent"
-      : imageSide === "left"
-        ? "bg-gradient-to-r from-card/55 via-card/85 to-card"
-        : "bg-gradient-to-r from-card via-card/80 to-card/10"
+  const imageGradient = imageLayout === "full"
+    ? "bg-gradient-to-r from-card/75 via-card/45 to-transparent"
+    : imageSide === "left"
+      ? "bg-gradient-to-r from-card/55 via-card/85 to-card"
+      : "bg-gradient-to-r from-card via-card/90 to-card/15"
 
   return (
-    <header className={cn("sigac-surface relative isolate flex min-h-[150px] flex-col justify-center gap-4 overflow-hidden rounded-[1.5rem] border border-border/70 px-6 py-6 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-10 sm:py-7", imageSide && "min-h-[210px] sm:min-h-[230px] lg:min-h-[240px]", isAdministrative && "sigac-admin-hero", className)}>
+    <header className={cn("sigac-grid sigac-surface relative isolate flex min-h-[220px] flex-col justify-center gap-4 overflow-hidden rounded-[1.5rem] border border-border/70 p-6 shadow-sm sm:min-h-[240px] sm:p-7 lg:min-h-[260px] lg:p-8 sm:flex-row sm:items-center sm:justify-between", className)}>
       {imageSide ? (
         <>
           <div aria-hidden="true" className={cn("pointer-events-none absolute", imageLayout === "full" ? "inset-0 w-full" : cn("inset-y-0 w-full sm:w-2/3", imagePosition))}>
@@ -63,15 +57,19 @@ export function PageHeader({ eyebrow, title, description, actions, className, va
           </div>
           <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0", imageGradient)} />
         </>
-      ) : (
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-1/3 bg-gradient-to-l from-primary/6 to-transparent" aria-hidden="true" />
-      )}
-      <div className="relative z-10 min-w-0 flex-1">
-        {eyebrow ? <p className={cn("mb-4 font-mono text-[10px] font-semibold tracking-[0.24em] uppercase", isAdministrative ? "sigac-admin-hero__eyebrow" : "text-primary")}>{eyebrow}</p> : null}
-        <h1 className={cn("sigac-page-title font-heading text-2xl font-semibold tracking-[-0.03em] text-balance sm:text-3xl lg:text-[2.15rem]", isAdministrative && "sigac-admin-hero__title")}>{title}</h1>
-        {description ? <p className={cn("mt-2 max-w-3xl text-sm leading-6", isAdministrative ? "sigac-admin-hero__description" : "text-muted-foreground")}>{description}</p> : null}
+      ) : null}
+      <div className="relative z-10 flex max-w-3xl flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-2 rounded-sm border border-primary/20 bg-primary/8 px-2.5 py-1 text-[10px] font-bold tracking-[0.18em] text-primary uppercase"><span className="size-1.5 rounded-full bg-primary" />SIGAC</span>
+          <span aria-hidden="true" className="h-4 w-px bg-border" />
+          <span className="text-xs font-medium text-muted-foreground">{eyebrow ?? title}</span>
+        </div>
+        <div className="space-y-2">
+          <h1 className="sigac-page-title font-heading text-2xl font-semibold tracking-[-0.03em] text-balance sm:text-3xl lg:text-[2.15rem]">{title}</h1>
+          {description ? <p className="max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p> : null}
+        </div>
       </div>
-      {actions ? <div className="relative flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
+      {actions ? <div className="relative z-10 flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
     </header>
   )
 }
