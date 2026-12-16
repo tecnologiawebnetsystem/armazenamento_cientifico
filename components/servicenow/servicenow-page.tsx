@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import useSWR from "swr"
-import { ActivityIcon, ArrowRightIcon, CheckCircle2Icon, Clock3Icon, FolderKeyIcon, HistoryIcon, SearchIcon, ShieldCheckIcon, TriangleAlertIcon, UsersRoundIcon } from "lucide-react"
+import { ActivityIcon, ArrowRightIcon, CheckCircle2Icon, Clock3Icon, FolderKeyIcon, HistoryIcon, SearchIcon, ShieldCheckIcon, XIcon, TriangleAlertIcon, UsersRoundIcon } from "lucide-react"
 import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -276,6 +276,21 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     await loadRitmDetails(ritmNumber)
   }
 
+  function clearRitmSearch() {
+    setRitmNumber("")
+    setQueryMessage("")
+    setManualRitmRows(null)
+    setManualSearchRevision((revision) => revision + 1)
+    setPendingRitmsPage(1)
+    setPendingRitmsStatus("todos")
+    setActiveRitm(null)
+    setAutoStartedFromQueue(false)
+    setOperationRuns({})
+    setAuditEvents([])
+    setTicketStatus("Aberto")
+    attemptCounts.current = {}
+  }
+
   async function loadQueryLogs() {
     setIsLoadingLogs(true)
     setHistoryError("")
@@ -423,6 +438,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <Input id="ritm-number" name="ritmNumber" autoComplete="off" spellCheck={false} placeholder="Ex.: RITM0012345" value={ritmNumber} onChange={(event) => { setRitmNumber(event.target.value.toUpperCase()); if (queryMessage) setQueryMessage("") }} aria-describedby={queryMessage ? "ritm-help ritm-query-message" : "ritm-help"} aria-invalid={queryMessage.startsWith("Informe um número de RITM válido")} className="h-9 min-w-0 flex-1 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
                     <Button type="submit" disabled={isSearching} className="h-9 rounded-lg px-4 font-semibold shadow-sm sm:min-w-36"><SearchIcon data-icon="inline-start" />{isSearching ? "Consultando…" : "Consultar RITM"}</Button>
+                    {(ritmNumber || manualRitmRows !== null || queryMessage) ? <Button type="button" variant="outline" disabled={isSearching} onClick={clearRitmSearch} className="h-9 rounded-lg px-4"><XIcon data-icon="inline-start" />Limpar busca</Button> : null}
                   </div>
                   <span id="ritm-help" className="text-xs leading-5 text-muted-foreground">Apenas o identificador é necessário; as demais informações vêm do RITM.</span>
                 </div>
