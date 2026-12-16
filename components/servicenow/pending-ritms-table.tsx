@@ -208,10 +208,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
       </CardHeader>
       <CardContent className="flex flex-col gap-3 p-3 sm:p-4">
         {error ? <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <Badge variant="secondary" className={isInitialLoading ? "w-fit gap-1.5" : "w-fit"} aria-live="polite">
-            {isInitialLoading ? <><LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin" />Carregando RITMs...</> : <>{visibleRequests.length} registro{visibleRequests.length === 1 ? "" : "s"} nesta página · até 15</>}
-          </Badge>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-start">
           <div className="flex w-full flex-col gap-2 sm:w-80">
             <label htmlFor="pending-ritm-filter" className="text-xs font-medium">{manualRequest ? "Filtrar por RITM" : "Filtrar nesta página"}</label>
             <div className="relative">
@@ -219,6 +216,9 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
               <Input id="pending-ritm-filter" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={manualRequest ? "Número do RITM" : "RITM, status, atendente ou categoria"} className="h-9 rounded-lg border-petrobras-green/20 bg-background pl-9 text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
             </div>
           </div>
+          <Badge variant="secondary" className={isInitialLoading ? "w-fit gap-1.5" : "w-fit"} aria-live="polite">
+            {isInitialLoading ? <><LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin" />Carregando RITMs...</> : <>{visibleRequests.length} registro{visibleRequests.length === 1 ? "" : "s"} nesta página · até 15</>}
+          </Badge>
         </div>
 
         {isRefreshing && requests.length > 0 && !manualRequest ? (
