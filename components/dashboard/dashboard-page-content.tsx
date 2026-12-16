@@ -17,15 +17,15 @@ export function DashboardPageContent() {
   const { data: inconsistencyData } = useSWR(user ? "dashboard-inconsistencies" : null, () => getInconsistencyReport(), { revalidateOnFocus: false })
 
   if (!user) {
-    return <PageLayout><PageHeader title="Dashboard" description="Visão executiva das áreas de rede e acessos autorizados." imageSide="right" /><PageLoading label="Validando sessão..." /></PageLayout>
+    return <PageLayout><PageHeader eyebrow="Dashboard" title="Dashboard" description="Visão executiva das áreas de rede e acessos autorizados." imageSide="right" /><PageLoading label="Validando sessão..." /></PageLayout>
   }
 
   if (isLoading) {
-    return <PageLayout><PageHeader title="Dashboard" description="Visão executiva das áreas de rede e acessos autorizados." imageSide="right" /><PageLoading label="Consultando indicadores no banco de dados..." /></PageLayout>
+    return <PageLayout><PageHeader eyebrow="Dashboard" title="Dashboard" description="Visão executiva das áreas de rede e acessos autorizados." imageSide="right" /><PageLoading label="Consultando indicadores no banco de dados..." /></PageLayout>
   }
 
   if (error || !data) {
-    return <PageLayout><PageHeader title="Dashboard" description="Visão executiva das áreas de rede e acessos autorizados." imageSide="right" /><PageError title="Não foi possível consultar o dashboard" message="Verifique a sessão e a disponibilidade da API." /></PageLayout>
+    return <PageLayout><PageHeader eyebrow="Dashboard" title="Dashboard" description="Visão executiva das áreas de rede e acessos autorizados." imageSide="right" /><PageError title="Não foi possível consultar o dashboard" message="Verifique a sessão e a disponibilidade da API." /></PageLayout>
   }
 
   return <ExecutiveDashboard role={normalizeRole(user?.role) as Role} canCreateProject={Boolean(user?.permissions?.includes("projeto.criar"))} projects={data.projects} totalMembros={data.totalMembros} totalMapas={data.totalMapas} inconsistencias={inconsistencyData?.total ?? 0} activity={data.activity} consultedAt={data.consultedAt} />

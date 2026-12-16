@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import { executeDatabricksQuery as submitDatabricksQuery } from "@/app/sigac-aida/actions"
 import { Badge } from "@/components/ui/badge"
+import { PageHeader } from "@/components/shared/page-layout"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -317,36 +318,26 @@ export function DatabricksPreview({
 
   return (
     <div className="light -mx-4 min-h-full bg-background text-foreground sm:-mx-6 lg:-mx-8">
-      <header className="border-b-4 border-petrobras-yellow bg-petrobras-blue text-primary-foreground">
-        <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
-          <div className="flex items-center gap-4">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-petrobras-green text-primary-foreground shadow-sm ring-2 ring-petrobras-yellow/80">
-              <Database aria-hidden="true" />
+      <div className="mx-auto w-full max-w-screen-2xl px-4 py-6 sm:px-6 lg:px-8">
+        <PageHeader
+          eyebrow="Ambiente de consulta · Petrobras"
+          title="SIGAC-AIDA"
+          description="Explorador de chamados no Databricks"
+          imageSide="right"
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="gap-1.5 border border-primary/25 bg-primary/10 px-3 py-1.5 text-primary">
+                <Activity aria-hidden="true" data-icon="inline-start" />
+                Produção
+              </Badge>
+              <Badge className="gap-1.5 border border-petrobras-yellow/60 bg-petrobras-yellow px-3 py-1.5 text-foreground">
+                <ShieldCheck aria-hidden="true" data-icon="inline-start" />
+                Somente leitura
+              </Badge>
             </div>
-            <div className="flex flex-col gap-1">
-              <p className="text-xs font-semibold tracking-[0.16em] text-petrobras-yellow uppercase">
-                Ambiente de consulta · Petrobras
-              </p>
-              <h1 className="text-2xl font-semibold tracking-tight text-balance !text-primary-foreground sm:text-3xl">
-                SIGAC-AIDA
-              </h1>
-              <p className="text-sm text-primary-foreground/80">
-                Explorador de chamados no Databricks
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge className="gap-1.5 border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1.5 text-primary-foreground">
-              <Activity aria-hidden="true" data-icon="inline-start" />
-              Produção
-            </Badge>
-            <Badge className="gap-1.5 border border-petrobras-yellow/60 bg-petrobras-yellow px-3 py-1.5 text-foreground">
-              <ShieldCheck aria-hidden="true" data-icon="inline-start" />
-              Somente leitura
-            </Badge>
-          </div>
-        </div>
-      </header>
+          }
+        />
+      </div>
 
       <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <section

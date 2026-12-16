@@ -245,16 +245,6 @@
   .app-content h3 {
     color: var(--petrobras-blue) !important;
   }
-  .sigac-admin-hero .sigac-admin-hero__eyebrow {
-    color: var(--petrobras-yellow) !important;
-  }
-  .sigac-admin-hero .sigac-admin-hero__title {
-    color: var(--sidebar-foreground) !important;
-    text-shadow: none !important;
-  }
-  .sigac-admin-hero .sigac-admin-hero__description {
-    color: color-mix(in oklch, var(--sidebar-foreground) 88%, transparent) !important;
-  }
   ::selection {
     background: color-mix(in oklch, var(--petrobras-green) 28%, transparent);
     color: var(--foreground);
@@ -426,12 +416,6 @@
 
   .sigac-surface:hover {
     border-color: color-mix(in oklch, var(--petrobras-green) 22%, var(--border));
-  }
-
-  .sigac-admin-hero {
-    border-color: color-mix(in oklch, var(--petrobras-blue) 34%, var(--border));
-    background: linear-gradient(112deg, var(--petrobras-blue) 0%, color-mix(in oklch, var(--petrobras-blue) 76%, var(--petrobras-green)) 55%, color-mix(in oklch, var(--petrobras-green) 74%, var(--petrobras-blue)) 100%);
-    box-shadow: 0 12px 32px color-mix(in oklch, var(--petrobras-blue) 20%, transparent);
   }
 
   .sigac-section-header {

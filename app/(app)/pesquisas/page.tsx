@@ -334,7 +334,7 @@ export default function AccessMapPage() {
         eyebrow="Governança de acesso"
         title="Mapa de Acessos"
         description="Pesquise uma área de rede para consultar suas pastas, grupos e membros autorizados."
-        imageSide="left"
+        imageSide="right"
         imageSrc="/images/access-map-banner.png"
         imageLayout="full"
       />

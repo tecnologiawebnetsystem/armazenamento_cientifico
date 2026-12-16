@@ -1,4 +1,4 @@
-import Image from "next/image"
+import { PageHeader } from "@/components/shared/page-layout"
 import Link from "next/link"
 import { ActivityIcon, ArrowRightIcon, FolderKanbanIcon, MapIcon, PlusIcon, ShieldAlertIcon, UsersIcon } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -97,23 +97,12 @@ export function ExecutiveDashboard({ role, canCreateProject, projects, totalMemb
 
   return (
     <div className="sw-motion flex flex-col gap-8">
-      <header className="sigac-grid sigac-surface relative isolate flex min-h-[220px] flex-col justify-center overflow-hidden rounded-[1.5rem] border border-border/70 p-6 shadow-sm sm:min-h-[240px] sm:p-7 lg:min-h-[260px] lg:p-8">
-        <div aria-hidden="true" className="absolute inset-y-0 right-0 w-2/3">
-          <Image src="/images/dashboard-team-banner.png" alt="" fill sizes="(min-width: 1024px) 80vw, 100vw" className="object-cover object-right opacity-85" />
-        </div>
-        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-card via-card/90 to-card/15" />
-        <div className="relative z-10 flex max-w-3xl flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-2 rounded-sm border border-primary/20 bg-primary/8 px-2.5 py-1 text-[10px] font-bold tracking-[0.18em] text-primary uppercase"><span className="size-1.5 rounded-full bg-primary" />SIGAC</span>
-            <span className="h-4 w-px bg-border" />
-            <span className="text-xs font-medium text-muted-foreground">{view.focus}</span>
-          </div>
-          <div className="space-y-2">
-            <h1 className="sigac-page-title font-heading text-2xl font-semibold tracking-[-0.03em] text-balance sm:text-3xl lg:text-[2.15rem]">{view.label}</h1>
-            <p className="max-w-2xl text-sm leading-6 text-muted-foreground">{view.description}</p>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow={view.focus}
+        title={view.label}
+        description={view.description}
+        imageSide="right"
+      />
 
       <section aria-label="Ações rápidas" className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card/70 p-3">
         <span className="mr-1 text-xs font-semibold text-muted-foreground">Comece por aqui</span>

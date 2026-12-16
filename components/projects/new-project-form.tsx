@@ -1,11 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import Image from "next/image"
+import { PageHeader } from "@/components/shared/page-layout"
 import { useRouter } from "next/navigation"
 import {
   CheckCircle2Icon,
-  ClipboardListIcon,
   FolderOpenIcon,
   Loader2Icon,
 } from "lucide-react"
@@ -24,9 +23,6 @@ import {
   Card,
   CardContent,
   CardFooter,
-  CardHeader,
-  CardTitle,
-  CardDescription,
 } from "@/components/ui/card"
 import {
   Dialog,
@@ -240,28 +236,14 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
         </DialogContent>
       </Dialog>
 
-      <form onSubmit={handleSubmit} className="mx-auto w-full max-w-5xl">
+      <form onSubmit={handleSubmit} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+        <PageHeader
+          eyebrow="Cadastro de área de rede"
+          title="Nova área de rede"
+          description="Cadastre uma área de rede científica com governança, acesso e armazenamento organizados."
+          imageSide="right"
+        />
         <Card className="sigac-surface overflow-hidden">
-          <CardHeader className="relative isolate overflow-hidden border-b-2 border-petrobras-yellow/70 bg-gradient-to-r from-petrobras-green/15 via-background to-petrobras-yellow/20 px-5 py-5 sm:px-8 sm:py-6">
-            <div aria-hidden="true" className="absolute inset-y-0 right-0 w-2/3">
-              <Image src="/images/dashboard-team-banner.png" alt="" fill sizes="(min-width: 1024px) 80vw, 100vw" className="object-cover object-right opacity-85" />
-            </div>
-            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-background via-background/85 to-background/15" />
-            <div className="relative z-10 flex items-start gap-4">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-petrobras-green text-primary-foreground shadow-md shadow-petrobras-green/25">
-                <ClipboardListIcon className="size-6" aria-hidden="true" />
-              </div>
-              <div>
-                <CardTitle className="text-xl tracking-tight text-petrobras-green sm:text-2xl">
-                  Nova área de rede
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  Cadastre uma área de rede científica com governança, acesso e
-                  armazenamento organizados.
-                </CardDescription>
-              </div>
-            </div>
-          </CardHeader>
           <CardContent className="px-5 py-6 sm:px-8 sm:py-7">
             <FieldGroup className="gap-5">
               <Field>
