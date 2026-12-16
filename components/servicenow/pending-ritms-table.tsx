@@ -173,7 +173,7 @@ const pendingRitmStatuses = [
   { value: "Work in Progress", label: "Em andamento" },
 ] as const
 const pendingRitmColumnLabels = ["RITMs", "Status", "Solicitação", "Operacional", "Dt. Atualização", "Dt. Registro"] as const
-const pendingRitmColumnWidths = ["w-[14%]", "w-[16%]", "w-[18%]", "w-[19%]", "w-[16.5%]", "w-[16.5%]"] as const
+const pendingRitmColumnWidths = ["w-[12%]", "w-[17%]", "w-[24%]", "w-[21%]", "w-[13%]", "w-[13%]"] as const
 const pendingRitmSkeletonRows = ["ritm-loading-row-a", "ritm-loading-row-b", "ritm-loading-row-c", "ritm-loading-row-d", "ritm-loading-row-e", "ritm-loading-row-f"] as const
 const pendingRitmSkeletonWidths = [
   ["w-24", "w-16", "w-44", "w-40", "w-24", "w-24"],
@@ -183,8 +183,8 @@ const pendingRitmSkeletonWidths = [
 
 function PendingRitmsSkeletonTable() {
   return (
-    <div aria-busy="true" className="min-w-0 overflow-x-auto rounded-xl border border-petrobras-green/10">
-      <Table aria-hidden="true" className="w-full min-w-[70rem] table-fixed [&_th]:h-10 [&_th]:px-2 [&_th]:py-2 [&_th]:text-xs [&_td]:px-2 [&_td]:py-2.5">
+    <div aria-busy="true" className="min-w-0 overflow-hidden rounded-xl border border-petrobras-green/10">
+      <Table aria-hidden="true" className="w-full table-fixed [&_th]:h-10 [&_th]:px-2 [&_th]:py-2 [&_th]:text-xs [&_td]:px-2 [&_td]:py-2.5">
         <TableHeader>
           <TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5">
             {pendingRitmColumnLabels.map((label, index) => <TableHead key={label} className={pendingRitmColumnWidths[index]}>{label}</TableHead>)}
@@ -430,8 +430,8 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
             {filter || statusFilter !== "todos" ? <Button variant="outline" size="sm" onClick={() => { setFilter(""); changeStatusFilter("todos") }}>Limpar filtros</Button> : null}
           </Empty>
         ) : (
-          <div className="min-w-0 overflow-x-auto rounded-xl border border-petrobras-green/10">
-            <Table className="w-full min-w-[70rem] table-fixed [&_th]:h-10 [&_th]:px-2 [&_th]:py-2 [&_th]:text-xs [&_td]:px-2 [&_td]:py-2.5 [&_td]:text-xs">
+          <div className="min-w-0 overflow-hidden rounded-xl border border-petrobras-green/10">
+            <Table className="w-full table-fixed [&_th]:h-10 [&_th]:px-2 [&_th]:py-2 [&_th]:text-xs [&_td]:px-2 [&_td]:py-2.5 [&_td]:text-xs">
               <TableCaption className="sr-only">RITMs dos status selecionados e todos os resultados da busca manual. Selecione uma linha para consultar os campos do formulário.</TableCaption>
               <TableHeader>
                 <TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5">
@@ -454,10 +454,10 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
                     <TableRow key={`${baseRowKey}-${occurrence}`} tabIndex={0} aria-selected={isSelected} onClick={() => selectRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectRequest(request) } }} className="cursor-pointer transition-colors odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
                       <TableCell className="font-mono font-semibold">{ritmNumber}</TableCell>
                       <TableCell><Badge variant="outline" title={displayValue(request.Status)} className={`${getServiceNowStatusClasses(displayValue(request.Status))} min-w-0 max-w-full h-auto min-h-5 whitespace-normal break-words text-center leading-tight`}>{displayValue(request.Status)}</Badge></TableCell>
-                      <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n2)}>{displayValue(request.cat_operacional_n2)}</TableCell>
-                      <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n3)}>{displayValue(request.cat_operacional_n3)}</TableCell>
-                      <TableCell className="whitespace-nowrap"><span className="inline-flex items-center gap-1.5 text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_atualizacao)}</span></TableCell>
-                      <TableCell className="whitespace-nowrap"><span className="inline-flex items-center gap-1.5 text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_registro)}</span></TableCell>
+                      <TableCell className="whitespace-normal break-words" title={displayValue(request.cat_operacional_n2)}>{displayValue(request.cat_operacional_n2)}</TableCell>
+                      <TableCell className="whitespace-normal break-words" title={displayValue(request.cat_operacional_n3)}>{displayValue(request.cat_operacional_n3)}</TableCell>
+                      <TableCell className="whitespace-normal"><span className="inline-flex flex-wrap items-center gap-1.5 text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5 shrink-0" />{formatRequestDate(request.data_atualizacao)}</span></TableCell>
+                      <TableCell className="whitespace-normal"><span className="inline-flex flex-wrap items-center gap-1.5 text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5 shrink-0" />{formatRequestDate(request.data_registro)}</span></TableCell>
                     </TableRow>
                   )
                 })}
