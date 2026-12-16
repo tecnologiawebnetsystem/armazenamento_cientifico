@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import useSWR from "swr"
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, InboxIcon, LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react"
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, FolderPlusIcon, InboxIcon, LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,6 +13,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { PendingServiceNowRitm, ServiceNowGateway } from "@/lib/servicenow"
 import { getServiceNowStatusClasses } from "@/components/servicenow/status-colors"
+import { NewProjectForm } from "@/components/projects/new-project-form"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { useSession } from "@/hooks/use-session"
 
 type SavedRitmTab = { id: string; ritmNumber: string }
 type SavedRitmTabState = { tabs: SavedRitmTab[]; activeId: string }
@@ -207,7 +210,16 @@ function PendingRitmsSkeletonTable() {
 }
 
 export function PendingRitmsTable({ requests, manualRequests = null, page, hasNext, onPageChange, statusFilter, onStatusChange, onSelectRequest, isRefreshing, error, gateway }: PendingRitmsTableProps) {
+  const { user } = useSession()
+  const canCreateProject = Boolean(user?.permissions?.includes("projeto.criar"))
+  const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false)
+  const [isProjectCreationBusy, setIsProjectCreationBusy] = useState(false)
   const [filter, setFilter] = useState("")
+
+  function closeProjectCreation() {
+    setIsCreateProjectOpen(false)
+    setIsProjectCreationBusy(false)
+  }
   const [requestTabsOverride, setRequestTabsOverride] = useState<RequestTab[] | null>(null)
   const [activeRequestTabOverride, setActiveRequestTabOverride] = useState<string | null>(null)
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null)
@@ -372,9 +384,12 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
         </div> : null}
       </CardHeader>
       {selectedRequest ? <section aria-label={`Dados do formulário de ${displayValue(selectedRequest.IDENTIFICADOR_PAI)}`} className="flex flex-col gap-3 border-b border-border/70 px-3 py-4 sm:px-4">
-        <div>
-          <h3 className="text-sm font-semibold tracking-tight">Dados do formulário · {displayValue(selectedRequest.IDENTIFICADOR_PAI)}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">Campos e valores disponíveis nesta solicitação.</p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h3 className="text-sm font-semibold tracking-tight">Dados do formulário · {displayValue(selectedRequest.IDENTIFICADOR_PAI)}</h3>
+            <p className="mt-1 text-xs text-muted-foreground">Campos e valores disponíveis nesta solicitação.</p>
+          </div>
+          {canCreateProject ? <Button type="button" onClick={() => setIsCreateProjectOpen(true)} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
         </div>
         {selectedFormFields.length > 0 ? <div className="overflow-hidden rounded-xl border border-petrobras-green/15 bg-background shadow-sm">
           <Table className="table-fixed text-xs [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal [&_td]:text-xs">
@@ -479,6 +494,30 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
         </div>
 
       </CardContent>
+      <Dialog
+        open={isCreateProjectOpen}
+        onOpenChange={(open) => {
+          if (!open && isProjectCreationBusy) return
+          setIsCreateProjectOpen(open)
+          if (!open) setIsProjectCreationBusy(false)
+        }}
+      >
+        <DialogContent
+          className="max-h-[calc(100svh-2rem)] w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto border-petrobras-green/20 p-3 shadow-2xl sm:max-w-5xl sm:p-5"
+          showCloseButton={!isProjectCreationBusy}
+        >
+          <DialogHeader className="sr-only">
+            <DialogTitle>Nova Área de Rede</DialogTitle>
+            <DialogDescription>Cadastre uma nova área de rede sem sair do atendimento do RITM.</DialogDescription>
+          </DialogHeader>
+          {user ? <NewProjectForm
+            currentUser={user}
+            onCancel={closeProjectCreation}
+            onCreated={closeProjectCreation}
+            onBusyChange={setIsProjectCreationBusy}
+          /> : null}
+        </DialogContent>
+      </Dialog>
     </Card>
   )
 }
