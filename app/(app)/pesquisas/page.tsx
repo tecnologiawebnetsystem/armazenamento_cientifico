@@ -335,8 +335,7 @@ export default function AccessMapPage() {
         title="Mapa de Acessos"
         description="Pesquise uma área de rede para consultar suas pastas, grupos e membros autorizados."
         imageSide="right"
-        imageSrc="/images/access-map-banner.png"
-        imageLayout="full"
+        imageSrc="/images/dashboard-team-banner.png"
       />
       <div className="print-content-shell grid gap-6">
         <Card className="sigac-surface overflow-visible">
