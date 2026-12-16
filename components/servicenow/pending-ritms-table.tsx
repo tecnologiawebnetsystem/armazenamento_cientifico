@@ -22,7 +22,7 @@ type PendingRitmsTableProps = {
   onStatusChange: (status: string) => void
   isRefreshing: boolean
   error?: string
-  manualRequest?: PendingServiceNowRitm | null
+  manualRequests?: PendingServiceNowRitm[] | null
   onSelectRequest?: (request: PendingServiceNowRitm) => void
 }
 
@@ -175,7 +175,7 @@ function PendingRitmsSkeletonTable() {
   )
 }
 
-export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPageChange, statusFilter, onStatusChange, onSelectRequest, isRefreshing, error }: PendingRitmsTableProps) {
+export function PendingRitmsTable({ requests, manualRequests = null, page, hasNext, onPageChange, statusFilter, onStatusChange, onSelectRequest, isRefreshing, error }: PendingRitmsTableProps) {
   const [filter, setFilter] = useState("")
   const [selectedRequest, setSelectedRequest] = useState<PendingServiceNowRitm | null>(null)
   const requestsWithRitmNumber = useMemo(() => requests.filter(hasRitmNumber), [requests])
@@ -194,19 +194,23 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
       return matchesStatus && matchesText
     })
   }, [filter, requestsWithRitmNumber, statusFilter])
-  const filteredManualRequest = useMemo(() => {
-    if (!manualRequest || !hasRitmNumber(manualRequest)) return null
+  const filteredManualRequests = useMemo(() => {
+    if (!manualRequests) return []
     const normalizedFilter = filter.trim().toLocaleLowerCase("pt-BR")
-    const matchesStatus = statusFilter === "todos" || displayValue(manualRequest.Status).trim().toLocaleLowerCase("en-US") === statusFilter.toLocaleLowerCase("en-US")
-    const matchesText = !normalizedFilter || displayValue(manualRequest.IDENTIFICADOR_PAI).toLocaleLowerCase("pt-BR").includes(normalizedFilter)
-    return matchesStatus && matchesText ? manualRequest : null
-  }, [filter, manualRequest, statusFilter])
+    const normalizedStatusFilter = statusFilter.toLocaleLowerCase("en-US")
+    return manualRequests.filter((request) => {
+      if (!hasRitmNumber(request)) return false
+      const matchesStatus = statusFilter === "todos" || displayValue(request.Status).trim().toLocaleLowerCase("en-US") === normalizedStatusFilter
+      const matchesText = !normalizedFilter || displayValue(request.IDENTIFICADOR_PAI).toLocaleLowerCase("pt-BR").includes(normalizedFilter)
+      return matchesStatus && matchesText
+    })
+  }, [filter, manualRequests, statusFilter])
   const visibleRequests = useMemo(
-    () => filteredManualRequest ? [filteredManualRequest, ...filteredRequests] : filteredRequests,
-    [filteredManualRequest, filteredRequests],
+    () => [...filteredManualRequests, ...filteredRequests],
+    [filteredManualRequests, filteredRequests],
   )
   const selectedFormFields = useMemo(() => parseFormFields(selectedRequest?.dados_formulario), [selectedRequest])
-  const isInitialLoading = isRefreshing && requests.length === 0 && !manualRequest
+  const isInitialLoading = isRefreshing && requests.length === 0 && manualRequests === null
   const rowKeyOccurrences = new Map<string, number>()
 
   function selectRequest(request: PendingServiceNowRitm) {
@@ -231,10 +235,10 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
         {error ? <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-start">
           <div className="flex w-full flex-col gap-2 sm:w-80">
-            <label htmlFor="pending-ritm-filter" className="text-xs font-medium">{manualRequest ? "Filtrar por RITM" : "Filtrar nesta página"}</label>
+            <label htmlFor="pending-ritm-filter" className="text-xs font-medium">{manualRequests !== null ? "Filtrar por RITM" : "Filtrar nesta página"}</label>
             <div className="relative">
               <SearchIcon aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input id="pending-ritm-filter" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={manualRequest ? "Número do RITM" : "RITM"} className="h-9 rounded-lg border-petrobras-green/20 bg-background pl-9 text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
+              <Input id="pending-ritm-filter" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={manualRequests !== null ? "Número do RITM" : "RITM"} className="h-9 rounded-lg border-petrobras-green/20 bg-background pl-9 text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
             </div>
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-56">
@@ -250,11 +254,11 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
             </Select>
           </div>
           <Badge variant="secondary" className={isInitialLoading ? "w-fit gap-1.5" : "w-fit"} aria-live="polite">
-            {isInitialLoading ? <><LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin" />Carregando RITMs...</> : <>{visibleRequests.length} registro{visibleRequests.length === 1 ? "" : "s"} nesta página · até 15</>}
+            {isInitialLoading ? <><LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin" />Carregando RITMs...</> : manualRequests !== null ? <>{visibleRequests.length} registro{visibleRequests.length === 1 ? "" : "s"} encontrado{visibleRequests.length === 1 ? "" : "s"}</> : <>{visibleRequests.length} registro{visibleRequests.length === 1 ? "" : "s"} nesta página · até 15</>}
           </Badge>
         </div>
 
-        {isRefreshing && requests.length > 0 && !manualRequest ? (
+        {isRefreshing && requests.length > 0 && manualRequests === null ? (
           <p role="status" className="inline-flex items-center gap-2 text-xs text-muted-foreground">
             <LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin text-primary" />
             Atualizando a fila de RITMs...
@@ -268,14 +272,14 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
             <EmptyHeader>
               <EmptyMedia variant="icon"><InboxIcon aria-hidden="true" /></EmptyMedia>
               <EmptyTitle>Nenhum RITM encontrado</EmptyTitle>
-              <EmptyDescription>{filter || statusFilter !== "todos" ? "Nenhum RITM desta página corresponde aos filtros selecionados." : "Não há RITMs pendentes nesta página."}</EmptyDescription>
+              <EmptyDescription>{manualRequests !== null ? filter || statusFilter !== "todos" ? "Nenhum registro da consulta manual corresponde aos filtros selecionados." : "A consulta manual não retornou registros para este RITM." : filter || statusFilter !== "todos" ? "Nenhum RITM desta página corresponde aos filtros selecionados." : "Não há RITMs pendentes nesta página."}</EmptyDescription>
             </EmptyHeader>
             {filter || statusFilter !== "todos" ? <Button variant="outline" size="sm" onClick={() => { setFilter(""); changeStatusFilter("todos") }}>Limpar filtros</Button> : null}
           </Empty>
         ) : (
           <div className="min-w-0 overflow-x-auto rounded-xl border border-petrobras-green/10">
             <Table className="w-full table-fixed [&_th]:h-10 [&_th]:px-2 [&_th]:py-2 [&_th]:text-xs [&_td]:px-2 [&_td]:py-2.5 [&_td]:text-xs">
-              <TableCaption className="sr-only">RITMs pendentes e o resultado da busca manual. Selecione uma linha para consultar os campos do formulário.</TableCaption>
+              <TableCaption className="sr-only">RITMs pendentes e todos os resultados da busca manual. Selecione uma linha para consultar os campos do formulário.</TableCaption>
               <TableHeader>
                 <TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5">
                   <TableHead className={pendingRitmColumnWidths[0]}>RITMs</TableHead>
@@ -310,7 +314,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
         )}
 
         <div className="flex flex-col gap-2 border-t border-border/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground" aria-live="polite">Página {page} · exibindo no máximo 15 RITMs</p>
+          <p className="text-sm text-muted-foreground" aria-live="polite">{manualRequests !== null ? `${visibleRequests.length} registro${visibleRequests.length === 1 ? "" : "s"} retornado${visibleRequests.length === 1 ? "" : "s"} na consulta manual` : `Página ${page} · exibindo no máximo 15 RITMs`}</p>
           <nav aria-label="Paginação dos RITMs pendentes" className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => onPageChange(page - 1)} disabled={page <= 1 || isRefreshing}>
               <ChevronLeftIcon data-icon="inline-start" />Anterior

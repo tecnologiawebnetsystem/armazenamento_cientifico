@@ -11,8 +11,8 @@ from app.modules.databricks.service import (
     _configuration,
     _normalize_ritm,
     get_databricks_records,
-    get_pending_ritm_by_number,
     get_pending_ritms_page,
+    get_ritms_by_number,
 )
 
 
@@ -313,15 +313,18 @@ async def test_pending_ritm_page_returns_at_most_fifteen_and_detects_next_page(m
 
 
 @pytest.mark.asyncio
-async def test_manual_ritm_search_uses_parent_identifier_and_returns_grid_columns(monkeypatch):
+async def test_manual_ritm_search_returns_all_statuses_for_parent_identifier(monkeypatch):
     async def return_records(ritm_input=None, sql_input=None):
         assert ritm_input == "RITM12345"
         assert "IDENTIFICADOR_PAI IS NOT NULL" in sql_input
-        assert "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI DESC LIMIT 1" in sql_input
+        assert "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI DESC LIMIT 100" in sql_input
         return {
             "ok": True,
             "columns": ["IDENTIFICADOR_PAI", "Status", "Atendente"],
-            "rows": [["RITM12345", "Em andamento", "Analista"]],
+            "rows": [
+                ["RITM12345", "Pending", "Analista"],
+                ["RITM12345", "Closed Complete", "Analista"],
+            ],
             "sql": sql_input,
         }
 
@@ -338,22 +341,12 @@ async def test_manual_ritm_search_uses_parent_identifier_and_returns_grid_column
         "app.modules.databricks.service.get_databricks_records", return_records
     )
 
-    record = await get_pending_ritm_by_number("RITM12345")
+    records = await get_ritms_by_number("RITM12345")
 
-    assert record == {
-        "IDENTIFICADOR_PAI": "RITM12345",
-        "Status": "Em andamento",
-        "Atendente": "Analista",
-        "cat_operacional_n2": None,
-        "cat_operacional_n3": None,
-        "mesa_atendimento": None,
-        "motivo_cancelamento": None,
-        "impacto": None,
-        "data_atualizacao": None,
-        "data_registro": None,
-        "dados_formulario": None,
-        "notas_de_trabalho": None,
-    }
+    assert [record["Status"] for record in records] == ["Pending", "Closed Complete"]
+    assert all(record["IDENTIFICADOR_PAI"] == "RITM12345" for record in records)
+    assert records[0]["Atendente"] == "Analista"
+    assert records[1]["cat_operacional_n2"] is None
 
 
 def test_custom_select_is_rewritten_with_mandatory_n2_scope_and_parameters():

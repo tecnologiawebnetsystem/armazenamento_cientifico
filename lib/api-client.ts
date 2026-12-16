@@ -85,7 +85,7 @@ export function isApiError(error: unknown, status?: number): error is ApiError {
 }
 
 export async function queryServiceNowRitm(ritmNumber: string) {
-  return request<PendingServiceNowRitm | null>(`/api/servicenow/ritms/${encodeURIComponent(ritmNumber)}/query`, { method: "POST" })
+  return request<PendingServiceNowRitm[]>(`/api/servicenow/ritms/${encodeURIComponent(ritmNumber)}/query`, { method: "POST" })
 }
 
 export async function getPendingServiceNowRitms(page = 1, status?: string) {
