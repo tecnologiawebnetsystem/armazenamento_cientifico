@@ -51,8 +51,9 @@ def test_pending_ritm_get_returns_paginated_records_for_analyst(monkeypatch):
     async def provide_analista():
         return {"id": "user-1", "role": "analista"}
 
-    async def return_page(page):
+    async def return_page(page, status):
         assert page == 2
+        assert status == "Closed Complete"
         return {
             "items": [{"IDENTIFICADOR_PAI": "RITM12345", "Status": "Em andamento"}],
             "page": page,
@@ -64,7 +65,7 @@ def test_pending_ritm_get_returns_paginated_records_for_analyst(monkeypatch):
     app.dependency_overrides[get_current_user] = provide_analista
     try:
         with TestClient(app) as client:
-            response = client.get("/api/servicenow/ritms/pending?page=2")
+            response = client.get("/api/servicenow/ritms/pending?page=2&status=Closed%20Complete")
     finally:
         app.dependency_overrides.pop(get_current_user, None)
 

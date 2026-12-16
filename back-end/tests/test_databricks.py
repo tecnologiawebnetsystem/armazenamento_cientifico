@@ -264,7 +264,8 @@ async def test_databricks_query_uses_backend_settings_and_parameterized_ritm(mon
 @pytest.mark.asyncio
 async def test_pending_ritm_page_returns_at_most_fifteen_and_detects_next_page(monkeypatch):
     async def return_records(_ritm=None, sql_input=None):
-        assert "WHERE Status <> 'Closed Complete' AND Status <> 'Closed Incomplete'" in sql_input
+        assert "WHERE IDENTIFICADOR_PAI IS NOT NULL" in sql_input
+        assert "Status <> 'Closed Complete'" not in sql_input
         statement, parameters, _ = _build_safe_statement(
             {
                 "catalog": "catalog_prd",
@@ -275,14 +276,10 @@ async def test_pending_ritm_page_returns_at_most_fifteen_and_detects_next_page(m
             sql_input,
             None,
         )
-        assert "`Status` <> :filter_0 AND `Status` <> :filter_1" in statement
-        assert [parameter["value"] for parameter in parameters[1:3]] == [
-            "Closed Complete",
-            "Closed Incomplete",
-        ]
-        assert "AND IDENTIFICADOR_PAI IS NOT NULL" in sql_input
+        assert "ORDER BY `Data_registro` DESC, `IDENTIFICADOR_PAI` ASC" in statement
+        assert [parameter["value"] for parameter in parameters] == ["n2-code", ""]
         assert "AND IDENTIFICADOR_PAI <> ''" in sql_input
-        assert "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI DESC LIMIT 16 OFFSET 15" in sql_input
+        assert "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI ASC LIMIT 16 OFFSET 15" in sql_input
         return {
             "ok": True,
             "columns": ["IDENTIFICADOR_PAI", "Status"],
@@ -313,11 +310,79 @@ async def test_pending_ritm_page_returns_at_most_fifteen_and_detects_next_page(m
 
 
 @pytest.mark.asyncio
+async def test_pending_ritm_page_filters_any_allowed_status_across_pages(monkeypatch):
+    async def return_records(_ritm=None, sql_input=None):
+        assert "AND Status = 'Closed Complete'" in sql_input
+        statement, parameters, _ = _build_safe_statement(
+            {
+                "catalog": "catalog_prd",
+                "schema": "itsm_consumo",
+                "table": "vw_itsm_chamados",
+                "n2_codigo": "n2-code",
+            },
+            sql_input,
+            None,
+        )
+        assert "`Status` = :filter_1" in statement
+        assert [parameter["value"] for parameter in parameters] == [
+            "n2-code",
+            "",
+            "Closed Complete",
+        ]
+        assert "ORDER BY `Data_registro` DESC, `IDENTIFICADOR_PAI` ASC" in statement
+        return {
+            "ok": True,
+            "columns": ["IDENTIFICADOR_PAI", "Status"],
+            "rows": [["RITM3607338", "Closed Complete"]],
+            "sql": sql_input,
+        }
+
+    monkeypatch.setattr(
+        "app.modules.databricks.service._configuration",
+        lambda: {
+            "catalog": "catalog_prd",
+            "schema": "itsm_consumo",
+            "table": "vw_itsm_chamados",
+            "n2_codigo": "n2-code",
+        },
+    )
+    monkeypatch.setattr(
+        "app.modules.databricks.service.get_databricks_records", return_records
+    )
+
+    page = await get_pending_ritms_page(1, "Closed Complete")
+
+    assert page["items"] == [{
+        "IDENTIFICADOR_PAI": "RITM3607338",
+        "Status": "Closed Complete",
+        "Atendente": None,
+        "cat_operacional_n2": None,
+        "cat_operacional_n3": None,
+        "mesa_atendimento": None,
+        "motivo_cancelamento": None,
+        "impacto": None,
+        "data_atualizacao": None,
+        "data_registro": None,
+        "dados_formulario": None,
+        "notas_de_trabalho": None,
+    }]
+    assert page["hasNext"] is False
+
+
+@pytest.mark.asyncio
+async def test_pending_ritm_page_rejects_unknown_status():
+    with pytest.raises(HTTPException) as error:
+        await get_pending_ritms_page(1, "Closed Complete' OR 1=1 --")
+
+    assert error.value.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_manual_ritm_search_returns_all_statuses_for_parent_identifier(monkeypatch):
     async def return_records(ritm_input=None, sql_input=None):
         assert ritm_input == "RITM12345"
         assert "IDENTIFICADOR_PAI IS NOT NULL" in sql_input
-        assert "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI DESC LIMIT 100" in sql_input
+        assert "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI ASC LIMIT 100" in sql_input
         return {
             "ok": True,
             "columns": ["IDENTIFICADOR_PAI", "Status", "Atendente"],
