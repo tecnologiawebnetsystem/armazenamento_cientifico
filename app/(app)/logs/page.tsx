@@ -232,7 +232,6 @@ export default function LogsPage() {
       title="Logs de auditoria"
       description="Acompanhe as ações realizadas na plataforma com uma leitura simples por usuário, entidade e resultado."
       imageSide="right" imageSrc="/images/reports-team-banner.png"
-      actions={<><Button variant="outline" onClick={() => void mutate()} disabled={isValidating}><RefreshCwIcon data-icon="inline-start" className={isValidating ? "animate-spin" : undefined} />{isValidating ? "Atualizando..." : "Atualizar"}</Button><ExportButton onClick={() => setExportOpen(true)} disabled={!logs.length} /></>}
     />
     <section aria-label="Indicadores da auditoria" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {metricCards.map(([label, value, Icon]) => <Card key={String(label)} className="gap-3 rounded-xl border-border/70 py-4 shadow-sm"><CardContent className="flex items-center justify-between"><div><p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{value}</p></div><div className="rounded-lg border border-primary/10 bg-primary/[0.07] p-2 text-primary"><Icon className="size-5" /></div></CardContent></Card>)}
@@ -245,7 +244,11 @@ export default function LogsPage() {
             <CardTitle className="flex items-center gap-2 text-base"><span className="size-2 rounded-full bg-primary" />Registros de auditoria</CardTitle>
             <p className="mt-1 text-xs text-muted-foreground">Refine os eventos por contexto, resultado ou período.</p>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => { setQuery(""); setAction("todos"); setEntity("todos"); setResult("todos"); setProjectName(""); setDateFrom(""); setDateTo(""); setPage(1) }} disabled={!query && action === "todos" && entity === "todos" && result === "todos" && !projectName && !dateFrom && !dateTo}><FilterIcon data-icon="inline-start" />Limpar filtros</Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button variant="outline" onClick={() => void mutate()} disabled={isValidating}><RefreshCwIcon data-icon="inline-start" className={isValidating ? "animate-spin" : undefined} />{isValidating ? "Atualizando..." : "Atualizar"}</Button>
+            <ExportButton onClick={() => setExportOpen(true)} disabled={!logs.length} />
+            <Button variant="ghost" size="sm" onClick={() => { setQuery(""); setAction("todos"); setEntity("todos"); setResult("todos"); setProjectName(""); setDateFrom(""); setDateTo(""); setPage(1) }} disabled={!query && action === "todos" && entity === "todos" && result === "todos" && !projectName && !dateFrom && !dateTo}><FilterIcon data-icon="inline-start" />Limpar filtros</Button>
+          </div>
         </div>
         <div className="grid w-full min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="relative min-w-0"><SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="h-9 pl-9 text-sm" aria-label="Buscar nos logs" placeholder="Usuário, ação ou identificador" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} /></div>
