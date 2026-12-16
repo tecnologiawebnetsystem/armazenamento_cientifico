@@ -448,7 +448,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
           </Card>
 
           <div ref={pendingRitmsGridRef}>
-            <PendingRitmsTable key={manualSearchRevision} requests={manualRitmRows !== null ? [] : pendingRitms.items} manualRequests={manualRitmRows} page={manualRitmRows !== null ? 1 : pendingRitms.page} hasNext={manualRitmRows !== null ? false : pendingRitms.hasNext} onPageChange={setPendingRitmsPage} statusFilter={pendingRitmsStatus} onStatusChange={(status) => { setPendingRitmsPage(1); setPendingRitmsStatus(status) }} onSelectRequest={handlePendingRitmSelection} isRefreshing={manualRitmRows !== null ? false : isLoadingPendingRitms} error={manualRitmRows !== null ? "" : pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
+            <PendingRitmsTable key={manualSearchRevision} requests={manualRitmRows !== null ? [] : pendingRitms.items} manualRequests={manualRitmRows} page={manualRitmRows !== null ? 1 : pendingRitms.page} hasNext={manualRitmRows !== null ? false : pendingRitms.hasNext} onPageChange={setPendingRitmsPage} statusFilter={pendingRitmsStatus} onStatusChange={(status) => { setPendingRitmsPage(1); setPendingRitmsStatus(status) }} onSelectRequest={handlePendingRitmSelection} gateway={gateway} isRefreshing={manualRitmRows !== null ? false : isLoadingPendingRitms} error={manualRitmRows !== null ? "" : pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
           </div>
 
           {activeRitm ? <div id="ritm-details" tabIndex={-1} role="region" aria-label={`Detalhes do ${activeRitm.ritmNumber}`} className="flex scroll-mt-6 flex-col gap-4 outline-none" aria-live="polite">
