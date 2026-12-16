@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, InboxIcon, LoaderCircleIcon, SearchIcon } from "lucide-react"
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, InboxIcon, LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -177,7 +177,9 @@ function PendingRitmsSkeletonTable() {
 
 export function PendingRitmsTable({ requests, manualRequests = null, page, hasNext, onPageChange, statusFilter, onStatusChange, onSelectRequest, isRefreshing, error }: PendingRitmsTableProps) {
   const [filter, setFilter] = useState("")
-  const [selectedRequest, setSelectedRequest] = useState<PendingServiceNowRitm | null>(null)
+  const [requestTabs, setRequestTabs] = useState<{ id: string; request: PendingServiceNowRitm }[]>([])
+  const [activeRequestTabId, setActiveRequestTabId] = useState("")
+  const selectedRequest = requestTabs.find((tab) => tab.id === activeRequestTabId)?.request ?? null
   const requestsWithRitmNumber = useMemo(() => requests.filter(hasRitmNumber), [requests])
   const filteredRequests = useMemo(() => {
     const normalizedFilter = filter.trim().toLocaleLowerCase("pt-BR")
@@ -214,23 +216,54 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
   const rowKeyOccurrences = new Map<string, number>()
 
   function selectRequest(request: PendingServiceNowRitm) {
-    setSelectedRequest(request)
+    const id = `${displayValue(request.IDENTIFICADOR_PAI)}-${getRequestFingerprint(request)}`
+    setRequestTabs((current) => current.some((tab) => tab.id === id) ? current : [...current, { id, request }])
+    setActiveRequestTabId(id)
     onSelectRequest?.(request)
   }
 
+  function closeRequestTab(id: string) {
+    const index = requestTabs.findIndex((tab) => tab.id === id)
+    const next = requestTabs.filter((tab) => tab.id !== id)
+    setRequestTabs(next)
+    if (activeRequestTabId === id) setActiveRequestTabId(next[Math.max(0, index - 1)]?.id ?? "")
+  }
+
   function changeStatusFilter(status: string) {
-    setSelectedRequest(null)
     onStatusChange(status)
   }
 
   return (
     <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
-      <CardHeader className="border-b border-petrobras-blue/10 bg-petrobras-blue/5 px-4 py-3">
-        <CardTitle className="flex items-center gap-2 text-sm">
+      <CardHeader className="flex flex-col gap-3 border-b border-petrobras-blue/10 bg-petrobras-blue/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardTitle className="flex shrink-0 items-center gap-2 text-sm">
           <InboxIcon aria-hidden="true" className="size-4 text-petrobras-blue" />
           Consulta de RITMs
         </CardTitle>
+        {requestTabs.length > 0 ? <div role="tablist" aria-label="RITMs abertos" className="flex min-w-0 items-center gap-1 overflow-x-auto">
+          {requestTabs.map((tab) => {
+            const label = displayValue(tab.request.IDENTIFICADOR_PAI).trim().toUpperCase()
+            const isActive = tab.id === activeRequestTabId
+            return <div key={tab.id} role="presentation" className={`flex shrink-0 items-center rounded-lg border ${isActive ? "border-primary bg-primary shadow-sm" : "border-border/70 bg-background/70"}`}>
+              <button type="button" role="tab" aria-selected={isActive} onClick={() => setActiveRequestTabId(tab.id)} className={`rounded-l-lg px-3 py-2 text-xs font-semibold ${isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
+              <Button type="button" variant="ghost" size="icon" aria-label={`Fechar aba ${label}`} onClick={() => closeRequestTab(tab.id)} className={`mr-1 size-6 rounded-md ${isActive ? "text-primary-foreground/75 hover:bg-primary-foreground/10 hover:text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}><XIcon aria-hidden="true" className="size-3.5" /></Button>
+            </div>
+          })}
+        </div> : null}
       </CardHeader>
+      {selectedRequest ? <section aria-label={`Dados do formulário de ${displayValue(selectedRequest.IDENTIFICADOR_PAI)}`} className="flex flex-col gap-3 border-b border-border/70 px-3 py-4 sm:px-4">
+        <div>
+          <h3 className="text-sm font-semibold tracking-tight">Dados do formulário · {displayValue(selectedRequest.IDENTIFICADOR_PAI)}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">Campos e valores disponíveis nesta solicitação.</p>
+        </div>
+        {selectedFormFields.length > 0 ? <div className="overflow-hidden rounded-xl border border-petrobras-green/15 bg-background shadow-sm">
+          <Table className="table-fixed text-xs [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal [&_td]:text-xs">
+            <TableCaption className="sr-only">Campos do formulário do RITM {displayValue(selectedRequest.IDENTIFICADOR_PAI)}.</TableCaption>
+            <TableHeader><TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5"><TableHead className="w-1/3">Tipo</TableHead><TableHead>Valor</TableHead></TableRow></TableHeader>
+            <TableBody>{selectedFormFields.map((field) => <TableRow key={field.key} className="odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10"><TableCell className="align-top break-words font-semibold text-foreground">{field.label}</TableCell><TableCell className="align-top whitespace-pre-wrap break-words leading-relaxed text-muted-foreground">{field.display}</TableCell></TableRow>)}</TableBody>
+          </Table>
+        </div> : <p className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-6 text-center text-xs text-muted-foreground">Nenhum campo de formulário disponível para este RITM.</p>}
+      </section> : null}
       <CardContent className="flex flex-col gap-3 p-3 sm:p-4">
         {error ? <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-start">
@@ -325,42 +358,6 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
           </nav>
         </div>
 
-        {selectedRequest ? (
-          <section aria-label={`Detalhes do ${displayValue(selectedRequest.IDENTIFICADOR_PAI)}`} className="flex flex-col gap-3 border-t border-border/70 pt-4">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-semibold tracking-tight">Dados do formulário</h3>
-                <p className="mt-1 text-xs text-muted-foreground">Campos e valores disponíveis nesta solicitação.</p>
-              </div>
-            </div>
-
-            {selectedFormFields.length > 0 ? (
-              <div className="overflow-hidden rounded-xl border border-petrobras-green/15 bg-background shadow-sm">
-                <Table className="table-fixed text-xs [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal [&_td]:text-xs">
-                  <TableCaption className="sr-only">Campos do formulário do RITM {displayValue(selectedRequest.IDENTIFICADOR_PAI)}.</TableCaption>
-                  <TableHeader>
-                    <TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5">
-                      <TableHead className="w-1/3">Tipo</TableHead>
-                      <TableHead>Valor</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {selectedFormFields.map((field) => (
-                      <TableRow key={field.key} className="odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10">
-                        <TableCell className="align-top break-words font-semibold text-foreground">{field.label}</TableCell>
-                        <TableCell className="align-top whitespace-pre-wrap break-words leading-relaxed text-muted-foreground">{field.display}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            ) : (
-              <p className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-6 text-center text-xs text-muted-foreground">
-                Nenhum campo de formulário disponível para este RITM.
-              </p>
-            )}
-          </section>
-        ) : null}
       </CardContent>
     </Card>
   )
