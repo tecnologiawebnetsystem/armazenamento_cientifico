@@ -211,8 +211,10 @@ export function ProjectsList({ canCreate }: { canCreate: boolean }) {
         title="Áreas de Rede"
         description="Acompanhe áreas de rede, áreas responsáveis, acessos e armazenamento em um só lugar."
         imageSide="right"
-        actions={canCreate ? <Link href="/projetos/novo" className={buttonVariants({ className: "bg-petrobras-green text-primary-foreground shadow-sm shadow-petrobras-green/20 hover:-translate-y-0.5 hover:bg-petrobras-green/90 hover:shadow-md" })}><FolderPlusIcon data-icon="inline-start" />Nova área de rede</Link> : null}
       />
+      {canCreate && <div className="-mt-6 -mb-5 flex justify-end">
+        <Link href="/projetos/novo" className={buttonVariants({ className: "bg-petrobras-green text-primary-foreground shadow-sm shadow-petrobras-green/20 hover:-translate-y-0.5 hover:bg-petrobras-green/90 hover:shadow-md" })}><FolderPlusIcon data-icon="inline-start" />Nova área de rede</Link>
+      </div>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Resumo dos áreas de rede">
         <StatCard icon={LayersIcon} label="Áreas de Rede" value={stats.total} />
         <StatCard
