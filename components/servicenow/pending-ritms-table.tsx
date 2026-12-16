@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react"
 import useSWR from "swr"
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, FolderPlusIcon, InboxIcon, LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react"
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, FolderPlusIcon, GripVerticalIcon, InboxIcon, LoaderCircleIcon, Maximize2Icon, MinusIcon, SearchIcon, XIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -213,13 +213,50 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
   const { user } = useSession()
   const canCreateProject = Boolean(user?.permissions?.includes("projeto.criar"))
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false)
+  const [isCreateProjectMinimized, setIsCreateProjectMinimized] = useState(false)
+  const [projectDialogPosition, setProjectDialogPosition] = useState<{ left: number; top: number } | null>(null)
   const [isProjectCreationBusy, setIsProjectCreationBusy] = useState(false)
+  const dialogDragStart = useRef<{ pointerX: number; pointerY: number; left: number; top: number } | null>(null)
   const [filter, setFilter] = useState("")
 
   function closeProjectCreation() {
     setIsCreateProjectOpen(false)
+    setIsCreateProjectMinimized(false)
     setIsProjectCreationBusy(false)
   }
+
+  function startProjectDialogDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if ((event.target as HTMLElement).closest("button")) return
+    const popup = event.currentTarget.closest<HTMLElement>('[data-slot="dialog-content"]')
+    if (!popup) return
+    const bounds = popup.getBoundingClientRect()
+    dialogDragStart.current = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      left: bounds.left,
+      top: bounds.top,
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  function moveProjectDialog(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!dialogDragStart.current) return
+    const start = dialogDragStart.current
+    const popup = event.currentTarget.closest<HTMLElement>('[data-slot="dialog-content"]')
+    const bounds = popup?.getBoundingClientRect()
+    const width = bounds?.width ?? 400
+    const height = bounds?.height ?? 120
+    setProjectDialogPosition({
+      left: Math.min(Math.max(8, start.left + event.clientX - start.pointerX), window.innerWidth - width - 8),
+      top: Math.min(Math.max(8, start.top + event.clientY - start.pointerY), window.innerHeight - height - 8),
+    })
+  }
+
+  function stopProjectDialogDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    dialogDragStart.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
   const [requestTabsOverride, setRequestTabsOverride] = useState<RequestTab[] | null>(null)
   const [activeRequestTabOverride, setActiveRequestTabOverride] = useState<string | null>(null)
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null)
@@ -499,23 +536,53 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
         onOpenChange={(open) => {
           if (!open && isProjectCreationBusy) return
           setIsCreateProjectOpen(open)
+          if (open) setIsCreateProjectMinimized(false)
           if (!open) setIsProjectCreationBusy(false)
         }}
+        modal={false}
+        disablePointerDismissal
       >
         <DialogContent
-          className="max-h-[calc(100svh-2rem)] w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto border-petrobras-green/20 p-3 shadow-2xl sm:max-w-5xl sm:p-5"
+          className={isCreateProjectMinimized
+            ? "w-[min(24rem,calc(100vw-2rem))] overflow-hidden border-petrobras-green/20 p-3 shadow-2xl sm:max-w-sm"
+            : "max-h-[calc(100svh-2rem)] w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto border-petrobras-green/20 p-3 shadow-2xl sm:max-w-5xl sm:p-5"}
+          style={projectDialogPosition ? { left: projectDialogPosition.left, top: projectDialogPosition.top, transform: "none" } : undefined}
+          showOverlay={false}
           showCloseButton={!isProjectCreationBusy}
         >
+          <div
+            onPointerDown={startProjectDialogDrag}
+            onPointerMove={moveProjectDialog}
+            onPointerUp={stopProjectDialogDrag}
+            onPointerCancel={stopProjectDialogDrag}
+            className="flex touch-none cursor-move items-center gap-2 rounded-lg border border-petrobras-green/15 bg-petrobras-green/5 px-3 py-2 pr-12 text-sm font-semibold text-petrobras-green"
+          >
+            <GripVerticalIcon aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">Nova Área de Rede</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={isCreateProjectMinimized ? "Expandir formulário" : "Recolher formulário"}
+              disabled={isProjectCreationBusy}
+              onClick={() => setIsCreateProjectMinimized((minimized) => !minimized)}
+              className="shrink-0"
+            >
+              {isCreateProjectMinimized ? <Maximize2Icon aria-hidden="true" /> : <MinusIcon aria-hidden="true" />}
+            </Button>
+          </div>
           <DialogHeader className="sr-only">
             <DialogTitle>Nova Área de Rede</DialogTitle>
             <DialogDescription>Cadastre uma nova área de rede sem sair do atendimento do RITM.</DialogDescription>
           </DialogHeader>
-          {user ? <NewProjectForm
-            currentUser={user}
-            onCancel={closeProjectCreation}
-            onCreated={closeProjectCreation}
-            onBusyChange={setIsProjectCreationBusy}
-          /> : null}
+          <div hidden={isCreateProjectMinimized}>
+            {user ? <NewProjectForm
+              currentUser={user}
+              onCancel={closeProjectCreation}
+              onCreated={closeProjectCreation}
+              onBusyChange={setIsProjectCreationBusy}
+            /> : null}
+          </div>
         </DialogContent>
       </Dialog>
     </Card>
