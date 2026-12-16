@@ -340,13 +340,13 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
 
   return (
     <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
-      <CardHeader className="flex flex-col gap-3 border-b border-petrobras-blue/10 bg-petrobras-blue/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader className="flex flex-col items-start gap-3 border-b border-petrobras-blue/10 bg-petrobras-blue/5 px-4 py-3">
         <CardTitle className="flex shrink-0 items-center gap-2 text-sm">
           <InboxIcon aria-hidden="true" className="size-4 text-petrobras-blue" />
           Consulta de RITMs
         </CardTitle>
         {isRestoringTabs ? <span role="status" className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground"><LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin" /> Restaurando abas abertas</span> : null}
-        {requestTabs.length > 0 ? <div className="flex min-w-0 flex-col items-start gap-2 sm:items-end">
+        {requestTabs.length > 0 ? <div className="flex w-full min-w-0 flex-col items-start gap-2">
           <div className="flex max-w-full items-center gap-1 overflow-x-auto">
             <div role="tablist" aria-label="RITMs abertos" className="flex shrink-0 items-center gap-1">
               <span id="ritm-tabs-hint" className="sr-only">Arraste para reordenar. Ou use Alt e as setas esquerda e direita com uma aba selecionada.</span>
