@@ -136,10 +136,6 @@ Fluxo típico: página ou componente → hook/cliente de API → rota FastAPI �
 ├── lib/                     # Cliente HTTP, tipos, sessão e integrações
 ├── public/                  # Imagens e outros arquivos estáticos
 ├── tests/e2e/               # Smoke test do frontend
-├── back-end/                # API FastAPI
-│   ├── app/modules/         # Domínios da API
-│   ├── alembic/versions/    # Migrations do banco
-│   └── tests/               # Testes do backend
 ├── Dockerfile               # Imagem do frontend
 ├── docker-compose.yml       # Serviços web, API e PostgreSQL
 ├── next.config.ts           # Proxy da API e headers do frontend
