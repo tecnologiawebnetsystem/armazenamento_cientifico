@@ -242,11 +242,11 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
         </CardTitle>
         {requestTabs.length > 0 ? <div role="tablist" aria-label="RITMs abertos" className="flex min-w-0 items-center gap-1 overflow-x-auto">
           {requestTabs.map((tab) => {
-            const label = displayValue(tab.request.IDENTIFICADOR_PAI)
+            const label = displayValue(tab.request.IDENTIFICADOR_PAI).trim().toUpperCase()
             const isActive = tab.id === activeRequestTabId
-            return <div key={tab.id} role="presentation" className={`flex shrink-0 items-center rounded-lg border ${isActive ? "border-petrobras-green/25 bg-background shadow-sm" : "border-transparent bg-transparent"}`}>
-              <button type="button" role="tab" aria-selected={isActive} onClick={() => setActiveRequestTabId(tab.id)} className={`rounded-l-lg px-3 py-2 text-xs font-semibold ${isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
-              <Button type="button" variant="ghost" size="icon" aria-label={`Fechar aba ${label}`} onClick={() => closeRequestTab(tab.id)} className="mr-1 size-6 rounded-md text-muted-foreground hover:text-foreground"><XIcon aria-hidden="true" className="size-3.5" /></Button>
+            return <div key={tab.id} role="presentation" className={`flex shrink-0 items-center rounded-lg border ${isActive ? "border-primary bg-primary shadow-sm" : "border-border/70 bg-background/70"}`}>
+              <button type="button" role="tab" aria-selected={isActive} onClick={() => setActiveRequestTabId(tab.id)} className={`rounded-l-lg px-3 py-2 text-xs font-semibold ${isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
+              <Button type="button" variant="ghost" size="icon" aria-label={`Fechar aba ${label}`} onClick={() => closeRequestTab(tab.id)} className={`mr-1 size-6 rounded-md ${isActive ? "text-primary-foreground/75 hover:bg-primary-foreground/10 hover:text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}><XIcon aria-hidden="true" className="size-3.5" /></Button>
             </div>
           })}
         </div> : null}
