@@ -12,6 +12,15 @@ DEFAULT_ROWS = 20
 MAX_ROWS = 100
 MAX_OFFSET = 1_000_000
 PENDING_RITM_PAGE_SIZE = 15
+PENDING_RITM_STATUSES = {
+    "Canceled",
+    "Closed Complete",
+    "Closed Incomplete",
+    "Closed Skipped",
+    "Open",
+    "Pending",
+    "Work in Progress",
+}
 MAX_RITM_LENGTH = 128
 MAX_QUERY_LENGTH = 4000
 TENANT_PATTERN = re.compile(
@@ -481,21 +490,24 @@ PENDING_RITM_COLUMNS = (
 )
 
 
-async def get_pending_ritms_page(page: int) -> dict[str, Any]:
+async def get_pending_ritms_page(page: int, status: str | None = None) -> dict[str, Any]:
     if page < 1:
         raise HTTPException(status_code=422, detail="A página deve ser maior ou igual a 1.")
+    if status is not None and status not in PENDING_RITM_STATUSES:
+        raise HTTPException(status_code=422, detail="O status informado não é válido.")
     offset = (page - 1) * PENDING_RITM_PAGE_SIZE
     if offset > MAX_OFFSET:
         raise HTTPException(status_code=422, detail="A página solicitada excede o limite permitido.")
 
     config = _configuration()
     projection = ", ".join(PENDING_RITM_COLUMNS)
+    status_filter = f"AND Status = '{status}' " if status is not None else ""
     sql = (
         f"SELECT {projection} FROM `{config['catalog']}`.`{config['schema']}`.`{config['table']}` "
-        "WHERE Status <> 'Closed Complete' AND Status <> 'Closed Incomplete' "
-        "AND IDENTIFICADOR_PAI IS NOT NULL "
+        "WHERE IDENTIFICADOR_PAI IS NOT NULL "
         "AND IDENTIFICADOR_PAI <> '' "
-        "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI DESC "
+        f"{status_filter}"
+        "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI ASC "
         f"LIMIT {PENDING_RITM_PAGE_SIZE + 1} OFFSET {offset}"
     )
     result = await get_databricks_records(sql_input=sql)
@@ -530,7 +542,7 @@ async def get_ritms_by_number(ritm_number: str) -> list[dict[str, Any]]:
         f"SELECT {projection} FROM `{config['catalog']}`.`{config['schema']}`.`{config['table']}` "
         "WHERE IDENTIFICADOR_PAI IS NOT NULL "
         "AND IDENTIFICADOR_PAI <> '' "
-        "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI DESC LIMIT 100"
+        "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI ASC LIMIT 100"
     )
     result = await get_databricks_records(sql_input=sql, ritm_input=normalized_ritm)
     columns = {name.casefold(): index for index, name in enumerate(result["columns"])}

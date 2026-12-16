@@ -228,7 +228,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
       <CardHeader className="border-b border-petrobras-blue/10 bg-petrobras-blue/5 px-4 py-3">
         <CardTitle className="flex items-center gap-2 text-sm">
           <InboxIcon aria-hidden="true" className="size-4 text-petrobras-blue" />
-          Fila de RITMs pendentes
+          Consulta de RITMs
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 p-3 sm:p-4">
@@ -272,14 +272,14 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
             <EmptyHeader>
               <EmptyMedia variant="icon"><InboxIcon aria-hidden="true" /></EmptyMedia>
               <EmptyTitle>Nenhum RITM encontrado</EmptyTitle>
-              <EmptyDescription>{manualRequests !== null ? filter || statusFilter !== "todos" ? "Nenhum registro da consulta manual corresponde aos filtros selecionados." : "A consulta manual não retornou registros para este RITM." : filter || statusFilter !== "todos" ? "Nenhum RITM desta página corresponde aos filtros selecionados." : "Não há RITMs pendentes nesta página."}</EmptyDescription>
+              <EmptyDescription>{manualRequests !== null ? filter || statusFilter !== "todos" ? "Nenhum registro da consulta manual corresponde aos filtros selecionados." : "A consulta manual não retornou registros para este RITM." : filter || statusFilter !== "todos" ? "Nenhum RITM desta página corresponde aos filtros selecionados." : "Não há RITMs nesta página."}</EmptyDescription>
             </EmptyHeader>
             {filter || statusFilter !== "todos" ? <Button variant="outline" size="sm" onClick={() => { setFilter(""); changeStatusFilter("todos") }}>Limpar filtros</Button> : null}
           </Empty>
         ) : (
           <div className="min-w-0 overflow-x-auto rounded-xl border border-petrobras-green/10">
             <Table className="w-full table-fixed [&_th]:h-10 [&_th]:px-2 [&_th]:py-2 [&_th]:text-xs [&_td]:px-2 [&_td]:py-2.5 [&_td]:text-xs">
-              <TableCaption className="sr-only">RITMs pendentes e todos os resultados da busca manual. Selecione uma linha para consultar os campos do formulário.</TableCaption>
+              <TableCaption className="sr-only">RITMs dos status selecionados e todos os resultados da busca manual. Selecione uma linha para consultar os campos do formulário.</TableCaption>
               <TableHeader>
                 <TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5">
                   <TableHead className={pendingRitmColumnWidths[0]}>RITMs</TableHead>
@@ -315,7 +315,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
 
         <div className="flex flex-col gap-2 border-t border-border/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground" aria-live="polite">{manualRequests !== null ? `${visibleRequests.length} registro${visibleRequests.length === 1 ? "" : "s"} retornado${visibleRequests.length === 1 ? "" : "s"} na consulta manual` : `Página ${page} · exibindo no máximo 15 RITMs`}</p>
-          <nav aria-label="Paginação dos RITMs pendentes" className="flex items-center gap-2">
+          <nav aria-label="Paginação dos RITMs" className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => onPageChange(page - 1)} disabled={page <= 1 || isRefreshing}>
               <ChevronLeftIcon data-icon="inline-start" />Anterior
             </Button>

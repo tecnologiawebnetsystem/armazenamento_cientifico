@@ -107,12 +107,13 @@ async def list_pending_ritms(
     request: Request,
     current_user: CurrentUser,
     page: int = Query(default=1, ge=1, le=66_667),
+    status: str | None = Query(default=None, max_length=32),
 ):
     _require_servicenow_access(current_user)
     request.state.audit_action = "servicenow_pending_ritms_read"
     request.state.audit_entity = "servicenow_ritm_queue"
-    request.state.audit_entity_id = f"page:{page}"
-    return await get_pending_ritms_page(page)
+    request.state.audit_entity_id = f"page:{page}:status:{status or 'todos'}"
+    return await get_pending_ritms_page(page, status)
 
 
 @router.post("/ritms/{ritm_number}/groups/{group_id}/operations")
