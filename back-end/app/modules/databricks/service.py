@@ -519,10 +519,10 @@ async def get_pending_ritms_page(page: int) -> dict[str, Any]:
     }
 
 
-async def get_pending_ritm_by_number(ritm_number: str) -> dict[str, Any] | None:
+async def get_ritms_by_number(ritm_number: str) -> list[dict[str, Any]]:
     normalized_ritm = _normalize_ritm(ritm_number)
     if normalized_ritm is None:
-        return None
+        return []
 
     config = _configuration()
     projection = ", ".join(PENDING_RITM_COLUMNS)
@@ -530,17 +530,16 @@ async def get_pending_ritm_by_number(ritm_number: str) -> dict[str, Any] | None:
         f"SELECT {projection} FROM `{config['catalog']}`.`{config['schema']}`.`{config['table']}` "
         "WHERE IDENTIFICADOR_PAI IS NOT NULL "
         "AND IDENTIFICADOR_PAI <> '' "
-        "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI DESC LIMIT 1"
+        "ORDER BY Data_registro DESC, IDENTIFICADOR_PAI DESC LIMIT 100"
     )
     result = await get_databricks_records(sql_input=sql, ritm_input=normalized_ritm)
     columns = {name.casefold(): index for index, name in enumerate(result["columns"])}
-    if not result["rows"]:
-        return None
-
-    row = result["rows"][0]
-    return {
-        field: row[columns[field.casefold()]]
-        if field.casefold() in columns and columns[field.casefold()] < len(row)
-        else None
-        for field in PENDING_RITM_COLUMNS
-    }
+    return [
+        {
+            field: row[columns[field.casefold()]]
+            if field.casefold() in columns and columns[field.casefold()] < len(row)
+            else None
+            for field in PENDING_RITM_COLUMNS
+        }
+        for row in result["rows"]
+    ]

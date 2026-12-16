@@ -53,7 +53,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
   const [activeTab, setActiveTab] = useState("consulta")
   const [pendingRitmsPage, setPendingRitmsPage] = useState(1)
   const [pendingRitmsStatus, setPendingRitmsStatus] = useState("todos")
-  const [manualRitmRow, setManualRitmRow] = useState<PendingServiceNowRitm | null>(null)
+  const [manualRitmRows, setManualRitmRows] = useState<PendingServiceNowRitm[] | null>(null)
   const [manualSearchRevision, setManualSearchRevision] = useState(0)
   const pendingRitmsGridRef = useRef<HTMLDivElement>(null)
   const [queryLogs, setQueryLogs] = useState<ServiceNowQueryLog[]>([])
@@ -192,10 +192,10 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     { revalidateOnFocus: false, keepPreviousData: true },
   )
   useEffect(() => {
-    if (manualRitmRow) {
-      pendingRitmsGridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-    }
-  }, [manualRitmRow])
+  if (manualRitmRows !== null) {
+    pendingRitmsGridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
+  }, [manualRitmRows])
 
   function recordAuditEvent(input: Omit<ServiceNowAuditEntry, "id" | "timestamp" | "actor">) {
     setAuditEvents((current) => [{ ...input, id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timestamp: new Date().toISOString(), actor: "Sessão atual" }, ...current])
@@ -231,13 +231,13 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     setIsSearching(true)
     setQueryMessage("")
     setActiveRitm(null)
-    setManualRitmRow(null)
+    setManualRitmRows(null)
     setOperationRuns({})
     setAuditEvents([])
     setTicketStatus("Aberto")
     attemptCounts.current = {}
     try {
-      const request = await gateway.findRitm(normalizedRitm)
+      const requests = await gateway.findRitm(normalizedRitm)
       void persistAuditEvent({
         action: "servicenow_ritm_query",
         entity: "servicenow_ritm",
@@ -245,12 +245,12 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
         result: "sucesso",
         details: {
           action_label: "Consultou RITM no ServiceNow",
-          localizado: Boolean(request),
+          localizado: requests.length > 0,
+          quantidade: requests.length,
         },
       }).catch(() => undefined)
-      if (request) {
-        setManualRitmRow({ ...request, origemConsultaManual: true })
-      } else {
+      setManualRitmRows(requests.map((request) => ({ ...request, origemConsultaManual: true })))
+      if (requests.length === 0) {
         setQueryMessage("RITM não localizado. Confira o número e tente novamente.")
       }
     } catch (error) {
@@ -432,7 +432,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
           </Card>
 
           <div ref={pendingRitmsGridRef}>
-            <PendingRitmsTable key={manualSearchRevision} requests={manualRitmRow ? [] : pendingRitms.items} manualRequest={manualRitmRow} page={pendingRitms.page} hasNext={manualRitmRow ? false : pendingRitms.hasNext} onPageChange={setPendingRitmsPage} statusFilter={pendingRitmsStatus} onStatusChange={(status) => { setPendingRitmsPage(1); setPendingRitmsStatus(status) }} onSelectRequest={handlePendingRitmSelection} isRefreshing={manualRitmRow ? false : isLoadingPendingRitms} error={manualRitmRow ? "" : pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
+            <PendingRitmsTable key={manualSearchRevision} requests={manualRitmRows !== null ? [] : pendingRitms.items} manualRequests={manualRitmRows} page={manualRitmRows !== null ? 1 : pendingRitms.page} hasNext={manualRitmRows !== null ? false : pendingRitms.hasNext} onPageChange={setPendingRitmsPage} statusFilter={pendingRitmsStatus} onStatusChange={(status) => { setPendingRitmsPage(1); setPendingRitmsStatus(status) }} onSelectRequest={handlePendingRitmSelection} isRefreshing={manualRitmRows !== null ? false : isLoadingPendingRitms} error={manualRitmRows !== null ? "" : pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
           </div>
 
           {activeRitm ? <div id="ritm-details" tabIndex={-1} role="region" aria-label={`Detalhes do ${activeRitm.ritmNumber}`} className="flex scroll-mt-6 flex-col gap-4 outline-none" aria-live="polite">

@@ -58,9 +58,13 @@ async def query_ritm_route(
     await repository.record_query(
         ritm_number=normalized,
         actor=actor,
-        status="Sucesso" if result is not None else "Não encontrado",
+        status="Sucesso" if result else "Não encontrado",
         duration_ms=int((perf_counter() - started) * 1000),
-        message="RITM encontrado no grid SIGAC-AIDA." if result is not None else "Nenhum registro encontrado para este identificador_pai.",
+        message=(
+            f"{len(result)} registro(s) encontrado(s) no grid SIGAC-AIDA."
+            if result
+            else "Nenhum registro encontrado para este identificador_pai."
+        ),
         correlation_id=correlation_id,
     )
     request.state.audit_action = "servicenow_ritm_query"

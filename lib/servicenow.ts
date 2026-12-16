@@ -137,7 +137,7 @@ export type PendingServiceNowRitmPage = {
 }
 
 export interface ServiceNowGateway {
-  findRitm(ritmNumber: string): Promise<PendingServiceNowRitm | null>
+  findRitm(ritmNumber: string): Promise<PendingServiceNowRitm[]>
   listPendingRitms(page: number, status?: string): Promise<PendingServiceNowRitmPage>
   listQueryLogs(): Promise<ServiceNowQueryLog[]>
   listAuditEvents(): Promise<ServiceNowAuditEntry[]>

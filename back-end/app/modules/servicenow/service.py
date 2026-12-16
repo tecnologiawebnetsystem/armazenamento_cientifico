@@ -7,16 +7,16 @@ import httpx
 from fastapi import HTTPException
 
 from app.core.config import settings
-from app.modules.databricks.service import get_pending_ritm_by_number
+from app.modules.databricks.service import get_ritms_by_number
 
 RITM_PATTERN = re.compile(r"^RITM\d{5,}$", re.IGNORECASE)
 
 
-async def query_ritm(ritm_number: str) -> dict | None:
+async def query_ritm(ritm_number: str) -> list[dict]:
     normalized_number = ritm_number.strip().upper()
     if not RITM_PATTERN.fullmatch(normalized_number):
         raise HTTPException(status_code=422, detail="Referência RITM inválida.")
-    return await get_pending_ritm_by_number(normalized_number)
+    return await get_ritms_by_number(normalized_number)
 
 
 def _resolve_status(status: str) -> str:
