@@ -132,7 +132,15 @@ function parseFormFields(value: unknown): FormField[] {
   return fields
 }
 
-const pendingRitmStatuses = ["Canceled", "Closed Complete", "Closed Incomplete", "Closed Skipped", "Open", "Pending", "Work in Progress"] as const
+const pendingRitmStatuses = [
+  { value: "Canceled", label: "Cancelado" },
+  { value: "Closed Complete", label: "Concluído" },
+  { value: "Closed Incomplete", label: "Encerrado (incompleto)" },
+  { value: "Closed Skipped", label: "Encerrado (ignorado)" },
+  { value: "Open", label: "Aberto" },
+  { value: "Pending", label: "Pendente" },
+  { value: "Work in Progress", label: "Em andamento" },
+] as const
 const pendingRitmColumnLabels = ["RITMs", "Status", "Atendente", "Solicitação", "Operacional", "Dt. Atualização", "Dt. Registro"] as const
 const pendingRitmSkeletonRows = ["ritm-loading-row-a", "ritm-loading-row-b", "ritm-loading-row-c", "ritm-loading-row-d", "ritm-loading-row-e", "ritm-loading-row-f"] as const
 const pendingRitmSkeletonWidths = [
@@ -236,7 +244,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="todos">Todos os status</SelectItem>
-                {pendingRitmStatuses.map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}
+                {pendingRitmStatuses.map((status) => <SelectItem key={status.value} value={status.value}>{status.label}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
