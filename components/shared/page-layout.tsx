@@ -26,9 +26,10 @@ type PageHeaderProps = {
   className?: string
   variant?: "default" | "administrative"
   imageSide?: "left" | "right"
+  imageSrc?: string
 }
 
-export function PageHeader({ eyebrow, title, description, actions, className, variant = "default", imageSide }: PageHeaderProps) {
+export function PageHeader({ eyebrow, title, description, actions, className, variant = "default", imageSide, imageSrc = "/images/dashboard-team-banner.png" }: PageHeaderProps) {
   const isAdministrative = variant === "administrative"
   const imagePosition = imageSide === "left" ? "left-0" : "right-0"
   const imageGradient = isAdministrative
@@ -43,8 +44,8 @@ export function PageHeader({ eyebrow, title, description, actions, className, va
     <header className={cn("sigac-surface relative isolate flex min-h-[150px] flex-col justify-center gap-4 overflow-hidden rounded-[1.5rem] border border-border/70 px-6 py-6 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-10 sm:py-7", imageSide && "min-h-[210px] sm:min-h-[230px] lg:min-h-[240px]", isAdministrative && "sigac-admin-hero", className)}>
       {imageSide ? (
         <>
-          <div aria-hidden="true" className={cn("pointer-events-none absolute inset-y-0 w-2/3", imagePosition)}>
-            <Image src="/images/dashboard-team-banner.png" alt="" fill sizes="(min-width: 1024px) 80vw, 100vw" className={cn("object-cover opacity-85", imageSide === "left" ? "object-left" : "object-right")} />
+          <div aria-hidden="true" className={cn("pointer-events-none absolute inset-y-0 w-full sm:w-2/3", imagePosition)}>
+            <Image src={imageSrc} alt="" fill sizes="(min-width: 1024px) 80vw, 100vw" className={cn("object-cover opacity-85", imageSide === "left" ? "object-left" : "object-right")} />
           </div>
           <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0", imageGradient)} />
         </>
