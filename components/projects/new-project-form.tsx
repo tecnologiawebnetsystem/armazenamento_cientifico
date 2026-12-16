@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import {
   CheckCircle2Icon,
@@ -241,8 +242,12 @@ export function NewProjectForm({ currentUser }: { currentUser: SessionUser }) {
 
       <form onSubmit={handleSubmit} className="mx-auto w-full max-w-5xl">
         <Card className="sigac-surface overflow-hidden">
-          <CardHeader className="border-b-2 border-petrobras-yellow/70 bg-gradient-to-r from-petrobras-green/15 via-background to-petrobras-yellow/20 px-5 py-5 sm:px-8 sm:py-6">
-            <div className="flex items-start gap-4">
+          <CardHeader className="relative isolate overflow-hidden border-b-2 border-petrobras-yellow/70 bg-gradient-to-r from-petrobras-green/15 via-background to-petrobras-yellow/20 px-5 py-5 sm:px-8 sm:py-6">
+            <div aria-hidden="true" className="absolute inset-y-0 right-0 w-2/3">
+              <Image src="/images/dashboard-team-banner.png" alt="" fill sizes="(min-width: 1024px) 80vw, 100vw" className="object-cover object-right opacity-85" />
+            </div>
+            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-background via-background/85 to-background/15" />
+            <div className="relative z-10 flex items-start gap-4">
               <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-petrobras-green text-primary-foreground shadow-md shadow-petrobras-green/25">
                 <ClipboardListIcon className="size-6" aria-hidden="true" />
               </div>

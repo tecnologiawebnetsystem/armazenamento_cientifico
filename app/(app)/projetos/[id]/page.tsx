@@ -35,7 +35,7 @@ export default function ProjetoDetalhePage({
   if (error || !project) {
     return (
       <PageLayout>
-        <PageHeader eyebrow="Área de Rede" title="Não foi possível abrir esta área" />
+        <PageHeader eyebrow="Área de Rede" title="Não foi possível abrir esta área" imageSide="right" />
         <div className="flex flex-col gap-4 rounded-xl border border-destructive/30 bg-card p-5">
           <p role="alert" className="text-sm leading-6 text-muted-foreground">
             Não foi possível carregar os dados da área de rede. Tente novamente; você permanecerá nesta página.
@@ -64,6 +64,7 @@ export default function ProjetoDetalhePage({
         eyebrow={project.codigo ?? project.id}
         title={project.nome}
         description={project.areaResponsavel}
+        imageSide="right"
         actions={<ProjectStatusBadge status={project.status} />}
       />
       <ProjectDetailTabs

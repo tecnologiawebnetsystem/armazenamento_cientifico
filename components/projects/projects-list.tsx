@@ -210,7 +210,7 @@ export function ProjectsList({ canCreate }: { canCreate: boolean }) {
         <div aria-hidden="true" className="absolute inset-y-0 left-0 w-2/3">
           <Image src="/images/dashboard-team-banner.png" alt="" fill sizes="(min-width: 1024px) 80vw, 100vw" className="object-cover object-left opacity-85" />
         </div>
-        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-card/15 via-card/80 to-card" />
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-card/55 via-card/85 to-card" />
         <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-petrobras-green">Gestão Científica</p>

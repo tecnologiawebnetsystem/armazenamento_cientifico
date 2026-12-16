@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import Image from "next/image"
 import { cn } from "@/lib/utils"
 import { BackButton } from "@/components/navigation/back-button"
 
@@ -24,15 +25,33 @@ type PageHeaderProps = {
   actions?: ReactNode
   className?: string
   variant?: "default" | "administrative"
+  imageSide?: "left" | "right"
 }
 
-export function PageHeader({ eyebrow, title, description, actions, className, variant = "default" }: PageHeaderProps) {
+export function PageHeader({ eyebrow, title, description, actions, className, variant = "default", imageSide }: PageHeaderProps) {
   const isAdministrative = variant === "administrative"
+  const imagePosition = imageSide === "left" ? "left-0" : "right-0"
+  const imageGradient = isAdministrative
+    ? imageSide === "left"
+      ? "bg-gradient-to-r from-petrobras-blue/15 via-petrobras-blue/80 to-petrobras-blue"
+      : "bg-gradient-to-r from-petrobras-blue via-petrobras-blue/80 to-petrobras-blue/15"
+    : imageSide === "left"
+      ? "bg-gradient-to-r from-card/55 via-card/85 to-card"
+      : "bg-gradient-to-r from-card via-card/80 to-card/10"
 
   return (
-    <header className={cn("sigac-surface relative isolate flex min-h-[150px] flex-col justify-center gap-4 overflow-hidden rounded-[1.5rem] border border-border/70 px-6 py-6 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-10 sm:py-7", isAdministrative && "sigac-admin-hero", className)}>
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-1/3 bg-gradient-to-l from-primary/6 to-transparent" aria-hidden="true" />
-      <div className="relative min-w-0 flex-1">
+    <header className={cn("sigac-surface relative isolate flex min-h-[150px] flex-col justify-center gap-4 overflow-hidden rounded-[1.5rem] border border-border/70 px-6 py-6 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-10 sm:py-7", imageSide && "min-h-[210px] sm:min-h-[230px] lg:min-h-[240px]", isAdministrative && "sigac-admin-hero", className)}>
+      {imageSide ? (
+        <>
+          <div aria-hidden="true" className={cn("pointer-events-none absolute inset-y-0 w-2/3", imagePosition)}>
+            <Image src="/images/dashboard-team-banner.png" alt="" fill sizes="(min-width: 1024px) 80vw, 100vw" className={cn("object-cover opacity-85", imageSide === "left" ? "object-left" : "object-right")} />
+          </div>
+          <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0", imageGradient)} />
+        </>
+      ) : (
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-1/3 bg-gradient-to-l from-primary/6 to-transparent" aria-hidden="true" />
+      )}
+      <div className="relative z-10 min-w-0 flex-1">
         {eyebrow ? <p className={cn("mb-4 font-mono text-[10px] font-semibold tracking-[0.24em] uppercase", isAdministrative ? "sigac-admin-hero__eyebrow" : "text-primary")}>{eyebrow}</p> : null}
         <h1 className={cn("sigac-page-title font-heading text-2xl font-semibold tracking-[-0.03em] text-balance sm:text-3xl lg:text-[2.15rem]", isAdministrative && "sigac-admin-hero__title")}>{title}</h1>
         {description ? <p className={cn("mt-2 max-w-3xl text-sm leading-6", isAdministrative ? "sigac-admin-hero__description" : "text-muted-foreground")}>{description}</p> : null}

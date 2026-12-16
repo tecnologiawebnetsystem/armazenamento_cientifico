@@ -62,6 +62,7 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
 })
+const emptyMembers: ProjectAccessMapResponse["members"] = []
 
 function formatDate(value?: string | null) {
   if (!value) return "Não informado"
@@ -333,6 +334,7 @@ export default function AccessMapPage() {
         eyebrow="Governança de acesso"
         title="Mapa de Acessos"
         description="Pesquise uma área de rede para consultar suas pastas, grupos e membros autorizados."
+        imageSide="left"
       />
       <div className="print-content-shell grid gap-6">
         <Card className="sigac-surface overflow-visible">
@@ -509,7 +511,7 @@ function AccessMapDetails({
   retryAccess: () => void
 }) {
   const groups = accessMap?.groups ?? []
-  const members = accessMap?.members ?? []
+  const members = accessMap?.members ?? emptyMembers
   const visibleMembers = useMemo(() => {
     const byLogin = new Map<
       string,

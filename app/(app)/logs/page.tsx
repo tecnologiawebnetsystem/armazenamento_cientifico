@@ -223,14 +223,15 @@ export default function LogsPage() {
     ["Falhas nesta página", errors, errors ? XIcon : ShieldCheckIcon],
   ]
 
-  if (isLoading && !data) return <main className="flex flex-col gap-6"><h1 className="font-heading text-2xl font-semibold tracking-[-0.03em] text-foreground text-balance sm:text-3xl lg:text-[2.15rem]">Logs de auditoria</h1><PetrobrasLoading label="Carregando trilha de auditoria..." /></main>
-  if (error || !data) return <main className="flex flex-col gap-6"><h1 className="font-heading text-2xl font-semibold tracking-[-0.03em] text-foreground">Logs de auditoria</h1><section className="grid gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-5" role="alert"><p className="font-semibold text-destructive">Não foi possível carregar os logs.</p><p className="text-sm text-muted-foreground">{error instanceof Error ? error.message : "Ocorreu um erro inesperado ao consultar a API."}</p>{error instanceof ApiError && <dl className="grid gap-2 border-t border-destructive/15 pt-3 text-xs sm:grid-cols-2"><div><dt className="font-semibold text-muted-foreground">Requisição</dt><dd className="mt-1 break-all font-mono">{error.method} {error.path} · HTTP {error.status}</dd></div><div><dt className="font-semibold text-muted-foreground">ID de correlação</dt><dd className="mt-1 break-all font-mono">{error.requestId ?? "Não recebido pela API"}</dd></div></dl>}</section></main>
+  if (isLoading && !data) return <main className="flex flex-col gap-6"><PageHeader eyebrow="Governança de acesso · rastreabilidade" title="Logs de auditoria" imageSide="right" /><PetrobrasLoading label="Carregando trilha de auditoria..." /></main>
+  if (error || !data) return <main className="flex flex-col gap-6"><PageHeader eyebrow="Governança de acesso · rastreabilidade" title="Logs de auditoria" imageSide="right" /><section className="grid gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-5" role="alert"><p className="font-semibold text-destructive">Não foi possível carregar os logs.</p><p className="text-sm text-muted-foreground">{error instanceof Error ? error.message : "Ocorreu um erro inesperado ao consultar a API."}</p>{error instanceof ApiError && <dl className="grid gap-2 border-t border-destructive/15 pt-3 text-xs sm:grid-cols-2"><div><dt className="font-semibold text-muted-foreground">Requisição</dt><dd className="mt-1 break-all font-mono">{error.method} {error.path} · HTTP {error.status}</dd></div><div><dt className="font-semibold text-muted-foreground">ID de correlação</dt><dd className="mt-1 break-all font-mono">{error.requestId ?? "Não recebido pela API"}</dd></div></dl>}</section></main>
 
   return <PageLayout>
     <PageHeader
       eyebrow="Governança de acesso · rastreabilidade"
       title="Logs de auditoria"
       description="Acompanhe as ações realizadas na plataforma com uma leitura simples por usuário, entidade e resultado."
+      imageSide="right"
       actions={<><Button variant="outline" onClick={() => void mutate()} disabled={isValidating}><RefreshCwIcon data-icon="inline-start" className={isValidating ? "animate-spin" : undefined} />{isValidating ? "Atualizando..." : "Atualizar"}</Button><ExportButton onClick={() => setExportOpen(true)} disabled={!logs.length} /></>}
     />
     <section aria-label="Indicadores da auditoria" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
