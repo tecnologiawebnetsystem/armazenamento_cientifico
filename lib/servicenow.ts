@@ -138,7 +138,7 @@ export type PendingServiceNowRitmPage = {
 
 export interface ServiceNowGateway {
   findRitm(ritmNumber: string): Promise<PendingServiceNowRitm | null>
-  listPendingRitms(page: number): Promise<PendingServiceNowRitmPage>
+  listPendingRitms(page: number, status?: string): Promise<PendingServiceNowRitmPage>
   listQueryLogs(): Promise<ServiceNowQueryLog[]>
   listAuditEvents(): Promise<ServiceNowAuditEntry[]>
   processAccessOperation(input: ServiceNowAccessOperationRequest): Promise<ServiceNowAccessOperationResult>
@@ -153,8 +153,8 @@ export const serviceNowGateway: ServiceNowGateway = {
   async findRitm(ritmNumber) {
     return queryServiceNowRitm(ritmNumber)
   },
-  async listPendingRitms(page) {
-    return getPendingServiceNowRitms(page)
+  async listPendingRitms(page, status) {
+    return getPendingServiceNowRitms(page, status)
   },
   async listQueryLogs() {
     const result = await getServiceNowQueryHistory({ page: 1, limit: 100 })

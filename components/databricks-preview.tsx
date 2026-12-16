@@ -3,7 +3,12 @@
 import { useRef, useState, useTransition } from "react"
 import {
   Activity,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Database,
+  Download,
+  FileSpreadsheet,
   ListFilter,
   Minus,
   Play,
@@ -59,6 +64,26 @@ function formatCell(value: unknown) {
   return String(value)
 }
 
+function safeExportValue(value: unknown): string | number | boolean {
+  if (value === null || value === undefined) return ""
+  if (typeof value === "number" || typeof value === "boolean") return value
+
+  const text =
+    typeof value === "object" ? (JSON.stringify(value) ?? "") : String(value)
+  return /^[\s]*[=+\-@]/.test(text) ? `'${text}` : text
+}
+
+function downloadBlob(blob: Blob, extension: "csv" | "xlsx") {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement("a")
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-")
+
+  anchor.href = url
+  anchor.download = `sigac-aida-resultados-${timestamp}.${extension}`
+  anchor.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 function entriesWithStableKeys<T>(values: T[], keyOf: (value: T) => string) {
   const occurrences = new Map<string, number>()
 
@@ -90,6 +115,12 @@ export function DatabricksPreview({
     column: string
     value: string
   } | null>(null)
+  const [columnFilters, setColumnFilters] = useState<Record<string, string>>({})
+  const [sortState, setSortState] = useState<{
+    column: string
+    direction: "asc" | "desc"
+  } | null>(null)
+  const [exportError, setExportError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const sqlEditorRef = useRef<HTMLTextAreaElement>(null)
 
@@ -102,12 +133,63 @@ export function DatabricksPreview({
   const columnEntries = result.ok
     ? entriesWithStableKeys(result.columns, (column) => column)
     : []
+  const filteredRows = result.ok
+    ? result.rows
+        .map((row, originalIndex) => ({ row, originalIndex }))
+        .filter(({ row }) =>
+          result.columns.every((column, columnIndex) => {
+            const filterValue = columnFilters[column]
+              ?.trim()
+              .toLocaleLowerCase()
+            return (
+              !filterValue ||
+              formatCell(row[columnIndex])
+                .toLocaleLowerCase()
+                .includes(filterValue)
+            )
+          })
+        )
+        .toSorted((left, right) => {
+          if (!sortState) return left.originalIndex - right.originalIndex
+
+          const sortIndex = result.columns.indexOf(sortState.column)
+          if (sortIndex < 0) return left.originalIndex - right.originalIndex
+
+          const leftValue = left.row[sortIndex]
+          const rightValue = right.row[sortIndex]
+          let comparison = 0
+
+          if (leftValue === null || leftValue === undefined) {
+            comparison = rightValue === null || rightValue === undefined ? 0 : 1
+          } else if (rightValue === null || rightValue === undefined) {
+            comparison = -1
+          } else if (
+            typeof leftValue === "number" &&
+            typeof rightValue === "number"
+          ) {
+            comparison = leftValue - rightValue
+          } else {
+            comparison = formatCell(leftValue).localeCompare(
+              formatCell(rightValue),
+              undefined,
+              { numeric: true, sensitivity: "base" }
+            )
+          }
+
+          if (comparison === 0) return left.originalIndex - right.originalIndex
+          return sortState.direction === "asc" ? comparison : -comparison
+        })
+        .map(({ row }) => row)
+    : []
   const rowEntries = result.ok
     ? entriesWithStableKeys(
-        result.rows,
+        filteredRows,
         (row) => JSON.stringify(row) ?? "registro"
       )
     : []
+  const hasActiveFilters = Object.values(columnFilters).some((value) =>
+    value.trim()
+  )
 
   function executeQuery(nextRitm = "", useDefaultSql = false) {
     const submittedSql = useDefaultSql ? defaultSql || sql : sql
@@ -147,6 +229,89 @@ export function DatabricksPreview({
       if (event.nativeEvent.isComposing || event.keyCode === 229) return
       event.preventDefault()
       executeQuery()
+    }
+  }
+
+  function toggleSort(column: string) {
+    setSortState((current) => {
+      if (current?.column !== column) return { column, direction: "asc" }
+      if (current.direction === "asc") return { column, direction: "desc" }
+      return null
+    })
+  }
+
+  function exportCsv() {
+    if (!result.ok) return
+
+    setExportError(null)
+    try {
+      const rows = [
+        result.columns,
+        ...filteredRows.map((row) =>
+          result.columns.map((_, columnIndex) =>
+            safeExportValue(row[columnIndex])
+          )
+        ),
+      ]
+      const csv = rows
+        .map((row) =>
+          row
+            .map((value) => `"${String(value).replaceAll('"', '""')}"`)
+            .join(",")
+        )
+        .join("\r\n")
+
+      downloadBlob(
+        new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+        "csv"
+      )
+    } catch {
+      setExportError("Não foi possível exportar os resultados em CSV.")
+    }
+  }
+
+  async function exportExcel() {
+    if (!result.ok) return
+
+    setExportError(null)
+    try {
+      const { default: ExcelJS } = await import("exceljs")
+      const workbook = new ExcelJS.Workbook()
+      workbook.creator = "SIGAC-AIDA"
+      const worksheet = workbook.addWorksheet("Resultados")
+
+      worksheet.addRow(result.columns)
+      filteredRows.forEach((row) => {
+        worksheet.addRow(
+          result.columns.map((_, columnIndex) =>
+            safeExportValue(row[columnIndex])
+          )
+        )
+      })
+      result.columns.forEach((column, index) => {
+        worksheet.getColumn(index + 1).width = Math.min(
+          Math.max(column.length + 2, 12),
+          40
+        )
+      })
+      if (result.columns.length > 0) {
+        worksheet.autoFilter = {
+          from: { row: 1, column: 1 },
+          to: { row: 1, column: result.columns.length },
+        }
+      }
+      worksheet.views = [{ state: "frozen", ySplit: 1 }]
+      worksheet.getRow(1).font = { bold: true }
+
+      const buffer = await workbook.xlsx.writeBuffer()
+      downloadBlob(
+        new Blob([new Uint8Array(buffer)], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+        "xlsx"
+      )
+    } catch {
+      setExportError("Não foi possível exportar os resultados para Excel.")
     }
   }
 
@@ -474,17 +639,68 @@ export function DatabricksPreview({
                       </CardDescription>
                     </div>
                     {result.ok ? (
-                      <Badge variant="secondary" className="w-fit px-3 py-1.5">
-                        {result.rows.length}{" "}
-                        {result.rows.length === 1 ? "registro" : "registros"}
-                        {result.rows.length === 100 ? " · limite máximo" : ""}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {hasActiveFilters ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setColumnFilters({})}
+                          >
+                            <X aria-hidden="true" data-icon="inline-start" />
+                            Limpar filtros
+                          </Button>
+                        ) : null}
+                        <Badge
+                          variant="secondary"
+                          className="w-fit px-3 py-1.5"
+                        >
+                          {filteredRows.length} / {result.rows.length} registros
+                          {result.rows.length === 100 ? " · limite máximo" : ""}
+                        </Badge>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={exportCsv}
+                          disabled={isPending || filteredRows.length === 0}
+                          aria-label="Exportar resultados filtrados para CSV"
+                        >
+                          <Download
+                            aria-hidden="true"
+                            data-icon="inline-start"
+                          />
+                          CSV
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={exportExcel}
+                          disabled={isPending || filteredRows.length === 0}
+                          aria-label="Exportar resultados filtrados para Excel"
+                        >
+                          <FileSpreadsheet
+                            aria-hidden="true"
+                            data-icon="inline-start"
+                          />
+                          Excel
+                        </Button>
+                        {exportError ? (
+                          <p
+                            className="basis-full text-xs text-destructive"
+                            role="alert"
+                          >
+                            {exportError}
+                          </p>
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
                 </CardHeader>
 
                 {result.ok ? (
-                  result.rows.length > 0 ? (
+                  rowEntries.length > 0 ? (
                     <div className="max-h-[65svh] overflow-auto">
                       <Table
                         aria-label="Resultados da consulta SQL"
@@ -495,15 +711,70 @@ export function DatabricksPreview({
                             <TableHead className="sticky left-0 z-20 w-14 bg-petrobras-blue text-right font-mono text-xs text-primary-foreground">
                               #
                             </TableHead>
-                            {columnEntries.map(({ value: column, key }) => (
-                              <TableHead
-                                key={key}
-                                className="w-64 max-w-64 border-r border-primary-foreground/15 align-middle font-mono text-xs font-semibold text-primary-foreground"
-                                title={column}
-                              >
-                                {column}
-                              </TableHead>
-                            ))}
+                            {columnEntries.map(
+                              ({ value: column, key }, columnIndex) => {
+                                const isSorted = sortState?.column === column
+                                const sortIcon = !isSorted ? (
+                                  <ArrowUpDown
+                                    aria-hidden="true"
+                                    data-icon="inline-end"
+                                  />
+                                ) : sortState.direction === "asc" ? (
+                                  <ArrowUp
+                                    aria-hidden="true"
+                                    data-icon="inline-end"
+                                  />
+                                ) : (
+                                  <ArrowDown
+                                    aria-hidden="true"
+                                    data-icon="inline-end"
+                                  />
+                                )
+
+                                return (
+                                  <TableHead
+                                    key={key}
+                                    aria-sort={
+                                      isSorted
+                                        ? sortState.direction === "asc"
+                                          ? "ascending"
+                                          : "descending"
+                                        : "none"
+                                    }
+                                    className="w-64 max-w-64 border-r border-primary-foreground/15 align-middle font-mono text-xs font-semibold text-primary-foreground"
+                                    title={column}
+                                  >
+                                    <div className="flex flex-col gap-2 py-1">
+                                      <button
+                                        type="button"
+                                        className="flex items-center justify-between gap-2 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        onClick={() => toggleSort(column)}
+                                        aria-label={`Ordenar por ${column}${isSorted ? (sortState.direction === "asc" ? ", ordem crescente" : ", ordem decrescente") : ""}`}
+                                      >
+                                        <span className="min-w-0 truncate">
+                                          {column}
+                                        </span>
+                                        {sortIcon}
+                                      </button>
+                                      <Input
+                                        id={`column-filter-${columnIndex}`}
+                                        type="search"
+                                        value={columnFilters[column] ?? ""}
+                                        onChange={(event) =>
+                                          setColumnFilters((current) => ({
+                                            ...current,
+                                            [column]: event.target.value,
+                                          }))
+                                        }
+                                        placeholder="Filtrar..."
+                                        aria-label={`Filtrar pela coluna ${column}`}
+                                        className="h-8 min-w-0 bg-background font-sans text-xs font-normal text-foreground"
+                                      />
+                                    </div>
+                                  </TableHead>
+                                )
+                              }
+                            )}
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -562,7 +833,9 @@ export function DatabricksPreview({
                         </EmptyMedia>
                         <EmptyTitle>Nenhum registro encontrado</EmptyTitle>
                         <EmptyDescription>
-                          Ajuste o RITM ou a consulta SQL e tente novamente.
+                          {result.rows.length > 0
+                            ? "Nenhum registro corresponde aos filtros por coluna."
+                            : "Ajuste o RITM ou a consulta SQL e tente novamente."}
                         </EmptyDescription>
                       </EmptyHeader>
                     </Empty>

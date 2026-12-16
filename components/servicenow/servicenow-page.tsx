@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { ExportButton, ExportFieldsDialog, type ExportField, type ExportFormat } from "@/components/export-fields-dialog"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -27,6 +28,22 @@ function formatTimestamp(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
 }
 
+const historyExportFields: ExportField[] = [
+  { key: "ritmNumber", label: "RITM" },
+  { key: "timestamp", label: "Data e hora" },
+  { key: "actor", label: "Usuário (chave)" },
+  { key: "action", label: "Ação" },
+]
+
+function escapeHistoryCsv(value: string) {
+  const safeValue = /^[=+@\t\r-]/.test(value) ? `'${value}` : value
+  return `"${safeValue.replaceAll('"', '""')}"`
+}
+
+function escapeHistoryHtml(value: string) {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;")
+}
+
 export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: ServiceNowGateway } = {}) {
   const [ritmNumber, setRitmNumber] = useState("")
   const [activeRitm, setActiveRitm] = useState<ServiceNowRitm | null>(null)
@@ -35,6 +52,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
   const [queryMessage, setQueryMessage] = useState("")
   const [activeTab, setActiveTab] = useState("consulta")
   const [pendingRitmsPage, setPendingRitmsPage] = useState(1)
+  const [pendingRitmsStatus, setPendingRitmsStatus] = useState("todos")
   const [manualRitmRow, setManualRitmRow] = useState<PendingServiceNowRitm | null>(null)
   const [manualSearchRevision, setManualSearchRevision] = useState(0)
   const pendingRitmsGridRef = useRef<HTMLDivElement>(null)
@@ -44,12 +62,25 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
   const [historyLoaded, setHistoryLoaded] = useState(false)
   const [historyError, setHistoryError] = useState("")
   const [historyRitmFilter, setHistoryRitmFilter] = useState("")
+  const [exportOpen, setExportOpen] = useState(false)
   const [operationRuns, setOperationRuns] = useState<Record<string, ServiceNowOperationRun>>({})
   const [auditEvents, setAuditEvents] = useState<ServiceNowAuditEntry[]>([])
   const [ticketStatus, setTicketStatus] = useState<ServiceNowRitm["status"]>("Aberto")
   const [isTicketUpdateDialogOpen, setIsTicketUpdateDialogOpen] = useState(false)
   const [isUpdatingTicket, setIsUpdatingTicket] = useState(false)
   const attemptCounts = useRef<Record<string, number>>({})
+  const pageAccessLogged = useRef(false)
+
+  useEffect(() => {
+    if (pageAccessLogged.current) return
+    pageAccessLogged.current = true
+    void persistAuditEvent({
+      action: "servicenow_pagina_acessada",
+      entity: "servicenow",
+      entity_id: "integracoes/servicenow",
+      details: { action_label: "Acessou a página do ServiceNow" },
+    }).catch(() => undefined)
+  }, [])
 
   const validationChecks = useMemo<RitmValidationCheck[]>(() => {
     if (!activeRitm) return []
@@ -101,10 +132,63 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
       .toSorted((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp))
   }, [historyRitmFilter, persistedAuditEvents, queryLogs])
 
+  function exportHistory(fields: string[], formats: ExportFormat[]) {
+    const labels = Object.fromEntries(historyExportFields.map((field) => [field.key, field.label]))
+    const rows = filteredHistoryRows.map((entry) => {
+      const values: Record<string, string> = {
+        ritmNumber: entry.ritmNumber,
+        timestamp: formatTimestamp(entry.timestamp),
+        actor: entry.actor || "Chave não identificada",
+        action: entry.action,
+      }
+      return fields.map((field) => values[field] ?? "")
+    })
+    const headers = fields.map((field) => labels[field] ?? field)
+    void persistAuditEvent({
+      action: "servicenow_historico_exportado",
+      entity: "servicenow_historico",
+      entity_id: historyRitmFilter.trim() || "todos",
+      details: {
+        action_label: "Exportou histórico e auditoria do ServiceNow",
+        formatos: formats,
+        campos: fields,
+        resultados: rows.length,
+        filtro_ritm: historyRitmFilter.trim() || null,
+      },
+    }).catch(() => undefined)
+    formats.forEach((format) => {
+      if (format === "pdf") {
+        const printWindow = window.open("", "_blank", "width=900,height=700")
+        if (!printWindow) {
+          toast.error("Permita pop-ups para gerar o PDF.")
+          return
+        }
+        printWindow.document.write(`<html lang="pt-BR"><head><title>Histórico e auditoria — ServiceNow</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#17212b}h1{font-size:20px}p{font-size:12px;color:#58636d}table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid #cbd2d8;padding:7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f1f4f6}tr{break-inside:avoid}</style></head><body><h1>Histórico e auditoria — ServiceNow</h1><p>Gerado em ${escapeHistoryHtml(formatTimestamp(new Date().toISOString()))} · ${rows.length} registro(s)</p><table><thead><tr>${headers.map((header) => `<th>${escapeHistoryHtml(header)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((value) => `<td>${escapeHistoryHtml(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></body></html>`)
+        printWindow.document.close()
+        printWindow.focus()
+        printWindow.addEventListener("afterprint", () => printWindow.close(), { once: true })
+        window.setTimeout(() => printWindow.print(), 200)
+        return
+      }
+
+      const content = format === "csv"
+        ? `\ufeff${[headers.map(escapeHistoryCsv).join(";"), ...rows.map((row) => row.map(escapeHistoryCsv).join(";"))].join("\r\n")}`
+        : [headers.join(" | "), ...rows.map((row) => row.join(" | "))].join("\n")
+      const mimeType = format === "csv" ? "text/csv;charset=utf-8" : "text/plain;charset=utf-8"
+      const url = URL.createObjectURL(new Blob([content], { type: mimeType }))
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `servicenow-historico-${new Date().toISOString().slice(0, 10)}.${format}`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    })
+  }
 
   const { data: pendingRitms = { items: [], page: pendingRitmsPage, limit: 15 as const, hasNext: false }, error: pendingRitmsError, isValidating: isLoadingPendingRitms } = useSWR(
-    ["servicenow", "pending-ritms", pendingRitmsPage],
-    () => gateway.listPendingRitms(pendingRitmsPage),
+    ["servicenow", "pending-ritms", pendingRitmsPage, pendingRitmsStatus],
+    () => gateway.listPendingRitms(pendingRitmsPage, pendingRitmsStatus === "todos" ? undefined : pendingRitmsStatus),
     { revalidateOnFocus: false, keepPreviousData: true },
   )
   useEffect(() => {
@@ -154,12 +238,29 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     attemptCounts.current = {}
     try {
       const request = await gateway.findRitm(normalizedRitm)
+      void persistAuditEvent({
+        action: "servicenow_ritm_query",
+        entity: "servicenow_ritm",
+        entity_id: normalizedRitm,
+        result: "sucesso",
+        details: {
+          action_label: "Consultou RITM no ServiceNow",
+          localizado: Boolean(request),
+        },
+      }).catch(() => undefined)
       if (request) {
         setManualRitmRow({ ...request, origemConsultaManual: true })
       } else {
         setQueryMessage("RITM não localizado. Confira o número e tente novamente.")
       }
     } catch (error) {
+      void persistAuditEvent({
+        action: "servicenow_ritm_query",
+        entity: "servicenow_ritm",
+        entity_id: normalizedRitm,
+        result: "erro",
+        details: { action_label: "Falha ao consultar RITM no ServiceNow" },
+      }).catch(() => undefined)
       const message = error instanceof ApiError
         ? error.message
         : "O serviço não respondeu à consulta. Verifique a integração antes de tentar novamente."
@@ -331,7 +432,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
           </Card>
 
           <div ref={pendingRitmsGridRef}>
-            <PendingRitmsTable key={manualSearchRevision} requests={manualRitmRow ? [] : pendingRitms.items} manualRequest={manualRitmRow} page={pendingRitms.page} hasNext={manualRitmRow ? false : pendingRitms.hasNext} onPageChange={setPendingRitmsPage} onSelectRequest={handlePendingRitmSelection} isRefreshing={manualRitmRow ? false : isLoadingPendingRitms} error={manualRitmRow ? "" : pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
+            <PendingRitmsTable key={manualSearchRevision} requests={manualRitmRow ? [] : pendingRitms.items} manualRequest={manualRitmRow} page={pendingRitms.page} hasNext={manualRitmRow ? false : pendingRitms.hasNext} onPageChange={setPendingRitmsPage} statusFilter={pendingRitmsStatus} onStatusChange={(status) => { setPendingRitmsPage(1); setPendingRitmsStatus(status) }} onSelectRequest={handlePendingRitmSelection} isRefreshing={manualRitmRow ? false : isLoadingPendingRitms} error={manualRitmRow ? "" : pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
           </div>
 
           {activeRitm ? <div id="ritm-details" tabIndex={-1} role="region" aria-label={`Detalhes do ${activeRitm.ritmNumber}`} className="flex scroll-mt-6 flex-col gap-4 outline-none" aria-live="polite">
@@ -385,7 +486,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
 
         <TabsContent value="historico" className="flex flex-col gap-3">
           <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
-            <CardHeader className="border-b border-petrobras-blue/10 bg-petrobras-blue/5 gap-1 px-4 py-3"><CardTitle className="flex items-center gap-2 text-base"><HistoryIcon aria-hidden="true" className="size-4 text-petrobras-blue" />Histórico de atividades</CardTitle><CardDescription>Registro somente para consulta das pesquisas, seleções e ações realizadas no ServiceNow.</CardDescription></CardHeader>
+            <CardHeader className="flex flex-col gap-3 border-b border-petrobras-blue/10 bg-petrobras-blue/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-col gap-1"><CardTitle className="flex items-center gap-2 text-base"><HistoryIcon aria-hidden="true" className="size-4 text-petrobras-blue" />Histórico de atividades</CardTitle><CardDescription>Registro somente para consulta das pesquisas, seleções e ações realizadas no ServiceNow.</CardDescription></div><ExportButton onClick={() => setExportOpen(true)} disabled={isLoadingLogs || filteredHistoryRows.length === 0} /></CardHeader>
             <CardContent className="flex flex-col gap-4 p-4">
               <div className="flex max-w-xl flex-col gap-2"><label htmlFor="history-ritm-filter" className="text-sm font-medium">Filtrar por RITM</label><Input id="history-ritm-filter" value={historyRitmFilter} onChange={(event) => setHistoryRitmFilter(event.target.value.toUpperCase())} placeholder="Ex.: RITM0012345" className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" /></div>
               {isLoadingLogs ? <p role="status" className="py-2 text-sm text-muted-foreground">Carregando histórico…</p> : null}
@@ -393,9 +494,10 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
               {!isLoadingLogs && !historyError && filteredHistoryRows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma atividade corresponde ao RITM informado.</p> : null}
               {filteredHistoryRows.length > 0 ? <div className="overflow-x-auto rounded-lg border border-border/70"><Table className="min-w-[880px] [&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5"><TableCaption className="sr-only">Pesquisas e seleções de RITM, com chave do usuário responsável.</TableCaption><TableHeader><TableRow className="bg-muted/20 hover:bg-muted/20"><TableHead className="w-40">RITM</TableHead><TableHead className="w-56">Data e hora</TableHead><TableHead className="w-72">Usuário (chave)</TableHead><TableHead className="w-64">Ação</TableHead></TableRow></TableHeader><TableBody>{filteredHistoryRows.map((entry) => <TableRow key={entry.id}><TableCell className="whitespace-nowrap font-mono text-sm font-medium">{entry.ritmNumber}</TableCell><TableCell className="whitespace-nowrap"><time className="text-sm text-muted-foreground" dateTime={entry.timestamp}>{formatTimestamp(entry.timestamp)}</time></TableCell><TableCell className="max-w-72 truncate font-mono text-sm" title={entry.actor}>{entry.actor || "Chave não identificada"}</TableCell><TableCell className="whitespace-nowrap text-sm">{entry.action}</TableCell></TableRow>)}</TableBody></Table></div> : null}
             </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+            </Card>
+            <ExportFieldsDialog open={exportOpen} onOpenChange={setExportOpen} title="histórico e auditoria do ServiceNow" fields={historyExportFields} onConfirm={exportHistory} />
+          </TabsContent>
+        </Tabs>
 
       <AlertDialog open={isTicketUpdateDialogOpen} onOpenChange={setIsTicketUpdateDialogOpen}>
         <AlertDialogContent className="rounded-2xl border-petrobras-green/15 shadow-[var(--sigac-shadow-hover)]">

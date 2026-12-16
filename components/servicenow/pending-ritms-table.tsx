@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { PendingServiceNowRitm } from "@/lib/servicenow"
@@ -17,6 +18,8 @@ type PendingRitmsTableProps = {
   page: number
   hasNext: boolean
   onPageChange: (page: number) => void
+  statusFilter: string
+  onStatusChange: (status: string) => void
   isRefreshing: boolean
   error?: string
   manualRequest?: PendingServiceNowRitm | null
@@ -129,6 +132,7 @@ function parseFormFields(value: unknown): FormField[] {
   return fields
 }
 
+const pendingRitmStatuses = ["Canceled", "Closed Complete", "Closed Incomplete", "Closed Skipped", "Open", "Pending", "Work in Progress"] as const
 const pendingRitmColumnLabels = ["RITMs", "Status", "Atendente", "Solicitação", "Operacional", "Dt. Atualização", "Dt. Registro"] as const
 const pendingRitmSkeletonRows = ["ritm-loading-row-a", "ritm-loading-row-b", "ritm-loading-row-c", "ritm-loading-row-d", "ritm-loading-row-e", "ritm-loading-row-f"] as const
 const pendingRitmSkeletonWidths = [
@@ -162,29 +166,32 @@ function PendingRitmsSkeletonTable() {
   )
 }
 
-export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPageChange, onSelectRequest, isRefreshing, error }: PendingRitmsTableProps) {
+export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPageChange, statusFilter, onStatusChange, onSelectRequest, isRefreshing, error }: PendingRitmsTableProps) {
   const [filter, setFilter] = useState("")
   const [selectedRequest, setSelectedRequest] = useState<PendingServiceNowRitm | null>(null)
   const requestsWithRitmNumber = useMemo(() => requests.filter(hasRitmNumber), [requests])
   const filteredRequests = useMemo(() => {
     const normalizedFilter = filter.trim().toLocaleLowerCase("pt-BR")
-    if (!normalizedFilter) return requestsWithRitmNumber
-    return requestsWithRitmNumber.filter((request) => [
-      request.IDENTIFICADOR_PAI,
-      request.Status,
-      request.Atendente,
-      request.cat_operacional_n2,
-      request.cat_operacional_n3,
-    ].some((value) => displayValue(value).toLocaleLowerCase("pt-BR").includes(normalizedFilter)))
-  }, [filter, requestsWithRitmNumber])
+    const normalizedStatusFilter = statusFilter.toLocaleLowerCase("en-US")
+    return requestsWithRitmNumber.filter((request) => {
+      const matchesStatus = statusFilter === "todos" || displayValue(request.Status).trim().toLocaleLowerCase("en-US") === normalizedStatusFilter
+      const matchesText = !normalizedFilter || [
+        request.IDENTIFICADOR_PAI,
+        request.Status,
+        request.Atendente,
+        request.cat_operacional_n2,
+        request.cat_operacional_n3,
+      ].some((value) => displayValue(value).toLocaleLowerCase("pt-BR").includes(normalizedFilter))
+      return matchesStatus && matchesText
+    })
+  }, [filter, requestsWithRitmNumber, statusFilter])
   const filteredManualRequest = useMemo(() => {
     if (!manualRequest || !hasRitmNumber(manualRequest)) return null
     const normalizedFilter = filter.trim().toLocaleLowerCase("pt-BR")
-    if (!normalizedFilter) return manualRequest
-    return displayValue(manualRequest.IDENTIFICADOR_PAI).toLocaleLowerCase("pt-BR").includes(normalizedFilter)
-      ? manualRequest
-      : null
-  }, [filter, manualRequest])
+    const matchesStatus = statusFilter === "todos" || displayValue(manualRequest.Status).trim().toLocaleLowerCase("en-US") === statusFilter.toLocaleLowerCase("en-US")
+    const matchesText = !normalizedFilter || displayValue(manualRequest.IDENTIFICADOR_PAI).toLocaleLowerCase("pt-BR").includes(normalizedFilter)
+    return matchesStatus && matchesText ? manualRequest : null
+  }, [filter, manualRequest, statusFilter])
   const visibleRequests = useMemo(
     () => filteredManualRequest ? [filteredManualRequest, ...filteredRequests] : filteredRequests,
     [filteredManualRequest, filteredRequests],
@@ -196,6 +203,11 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
   function selectRequest(request: PendingServiceNowRitm) {
     setSelectedRequest(request)
     onSelectRequest?.(request)
+  }
+
+  function changeStatusFilter(status: string) {
+    setSelectedRequest(null)
+    onStatusChange(status)
   }
 
   return (
@@ -216,6 +228,18 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
               <Input id="pending-ritm-filter" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={manualRequest ? "Número do RITM" : "RITM, status, atendente ou categoria"} className="h-9 rounded-lg border-petrobras-green/20 bg-background pl-9 text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
             </div>
           </div>
+          <div className="flex w-full flex-col gap-2 sm:w-56">
+            <label htmlFor="pending-ritm-status" className="text-xs font-medium">Status</label>
+            <Select value={statusFilter} onValueChange={(value) => changeStatusFilter(value ?? "todos")}>
+              <SelectTrigger id="pending-ritm-status" className="h-9 w-full rounded-lg border-petrobras-green/20 bg-background shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos os status</SelectItem>
+                {pendingRitmStatuses.map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
           <Badge variant="secondary" className={isInitialLoading ? "w-fit gap-1.5" : "w-fit"} aria-live="polite">
             {isInitialLoading ? <><LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin" />Carregando RITMs...</> : <>{visibleRequests.length} registro{visibleRequests.length === 1 ? "" : "s"} nesta página · até 15</>}
           </Badge>
@@ -235,9 +259,9 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
             <EmptyHeader>
               <EmptyMedia variant="icon"><InboxIcon aria-hidden="true" /></EmptyMedia>
               <EmptyTitle>Nenhum RITM encontrado</EmptyTitle>
-              <EmptyDescription>{filter ? "Tente outro termo ou limpe o filtro para ver os registros desta página." : "Não há RITMs pendentes nesta página."}</EmptyDescription>
+              <EmptyDescription>{filter || statusFilter !== "todos" ? "Nenhum RITM desta página corresponde aos filtros selecionados." : "Não há RITMs pendentes nesta página."}</EmptyDescription>
             </EmptyHeader>
-            {filter ? <Button variant="outline" size="sm" onClick={() => setFilter("")}>Limpar filtro</Button> : null}
+            {filter || statusFilter !== "todos" ? <Button variant="outline" size="sm" onClick={() => { setFilter(""); changeStatusFilter("todos") }}>Limpar filtros</Button> : null}
           </Empty>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-petrobras-green/10">
@@ -297,9 +321,6 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
                 <h3 className="text-sm font-semibold tracking-tight">Dados do formulário</h3>
                 <p className="mt-1 text-xs text-muted-foreground">Campos e valores disponíveis nesta solicitação.</p>
               </div>
-              <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-medium">
-                {selectedFormFields.length} {selectedFormFields.length === 1 ? "campo" : "campos"}
-              </Badge>
             </div>
 
             {selectedFormFields.length > 0 ? (
