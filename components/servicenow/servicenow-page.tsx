@@ -131,6 +131,18 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
       return fields.map((field) => values[field] ?? "")
     })
     const headers = fields.map((field) => labels[field] ?? field)
+    void persistAuditEvent({
+      action: "exportar-logs",
+      entity: "servicenow_historico",
+      entity_id: historyRitmFilter.trim() || "todos",
+      details: {
+        action_label: "Exportou histórico e auditoria do ServiceNow",
+        formatos: formats,
+        campos: fields,
+        resultados: rows.length,
+        filtro_ritm: historyRitmFilter.trim() || null,
+      },
+    }).catch(() => undefined)
     formats.forEach((format) => {
       if (format === "pdf") {
         const printWindow = window.open("", "_blank", "width=900,height=700")
