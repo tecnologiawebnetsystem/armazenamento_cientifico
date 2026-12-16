@@ -297,9 +297,6 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
                 <h3 className="text-sm font-semibold tracking-tight">Dados do formulário</h3>
                 <p className="mt-1 text-xs text-muted-foreground">Campos e valores disponíveis nesta solicitação.</p>
               </div>
-              <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-medium">
-                {selectedFormFields.length} {selectedFormFields.length === 1 ? "campo" : "campos"}
-              </Badge>
             </div>
 
             {selectedFormFields.length > 0 ? (
