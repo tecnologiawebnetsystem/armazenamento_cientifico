@@ -68,6 +68,18 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
   const [isTicketUpdateDialogOpen, setIsTicketUpdateDialogOpen] = useState(false)
   const [isUpdatingTicket, setIsUpdatingTicket] = useState(false)
   const attemptCounts = useRef<Record<string, number>>({})
+  const pageAccessLogged = useRef(false)
+
+  useEffect(() => {
+    if (pageAccessLogged.current) return
+    pageAccessLogged.current = true
+    void persistAuditEvent({
+      action: "servicenow_pagina_acessada",
+      entity: "servicenow",
+      entity_id: "integracoes/servicenow",
+      details: { action_label: "Acessou a página do ServiceNow" },
+    }).catch(() => undefined)
+  }, [])
 
   const validationChecks = useMemo<RitmValidationCheck[]>(() => {
     if (!activeRitm) return []
@@ -132,7 +144,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     })
     const headers = fields.map((field) => labels[field] ?? field)
     void persistAuditEvent({
-      action: "exportar-logs",
+      action: "servicenow_historico_exportado",
       entity: "servicenow_historico",
       entity_id: historyRitmFilter.trim() || "todos",
       details: {
@@ -225,12 +237,29 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
     attemptCounts.current = {}
     try {
       const request = await gateway.findRitm(normalizedRitm)
+      void persistAuditEvent({
+        action: "servicenow_ritm_query",
+        entity: "servicenow_ritm",
+        entity_id: normalizedRitm,
+        result: "sucesso",
+        details: {
+          action_label: "Consultou RITM no ServiceNow",
+          localizado: Boolean(request),
+        },
+      }).catch(() => undefined)
       if (request) {
         setManualRitmRow({ ...request, origemConsultaManual: true })
       } else {
         setQueryMessage("RITM não localizado. Confira o número e tente novamente.")
       }
     } catch (error) {
+      void persistAuditEvent({
+        action: "servicenow_ritm_query",
+        entity: "servicenow_ritm",
+        entity_id: normalizedRitm,
+        result: "erro",
+        details: { action_label: "Falha ao consultar RITM no ServiceNow" },
+      }).catch(() => undefined)
       const message = error instanceof ApiError
         ? error.message
         : "O serviço não respondeu à consulta. Verifique a integração antes de tentar novamente."
