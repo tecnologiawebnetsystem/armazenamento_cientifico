@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState, useEffect } from "react"
+import Image from "next/image"
 import useSWR from "swr"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
@@ -205,8 +206,12 @@ export function ProjectsList({ canCreate }: { canCreate: boolean }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="sigac-surface overflow-hidden rounded-[1.5rem] p-5 sm:p-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <header className="sigac-surface relative isolate flex min-h-52 flex-col justify-center overflow-hidden rounded-[1.5rem] border border-border/70 p-5 shadow-sm sm:min-h-56 sm:p-7 lg:min-h-64 lg:p-8">
+        <div aria-hidden="true" className="absolute inset-y-0 left-0 w-2/3">
+          <Image src="/images/dashboard-team-banner.png" alt="" fill sizes="(min-width: 1024px) 80vw, 100vw" className="object-cover object-left opacity-85" />
+        </div>
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-card/55 via-card/85 to-card" />
+        <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-petrobras-green">Gestão Científica</p>
             <h1 className="mt-1 font-heading text-2xl font-semibold tracking-[-0.03em] text-foreground text-balance sm:text-3xl lg:text-[2.15rem]">Áreas de Rede</h1>
@@ -214,7 +219,7 @@ export function ProjectsList({ canCreate }: { canCreate: boolean }) {
           </div>
           {canCreate && <Link href="/projetos/novo" className={buttonVariants({ className: "bg-petrobras-green text-primary-foreground shadow-sm shadow-petrobras-green/20 hover:-translate-y-0.5 hover:bg-petrobras-green/90 hover:shadow-md" })}><FolderPlusIcon data-icon="inline-start" />Nova área de rede</Link>}
         </div>
-      </div>
+      </header>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Resumo dos áreas de rede">
         <StatCard icon={LayersIcon} label="Áreas de Rede" value={stats.total} />
         <StatCard

@@ -9,6 +9,7 @@ export default function ConfiguracoesPage() {
         title="Configurações"
         variant="administrative"
         description="Gerencie perfis, permissões e parâmetros operacionais em um só lugar."
+        imageSide="left"
       />
 
       <ConfigurationPanel />
