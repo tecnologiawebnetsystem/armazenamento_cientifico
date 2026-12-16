@@ -141,12 +141,12 @@ const pendingRitmStatuses = [
   { value: "Pending", label: "Pendente" },
   { value: "Work in Progress", label: "Em andamento" },
 ] as const
-const pendingRitmColumnLabels = ["RITMs", "Status", "Atendente", "Solicitação", "Operacional", "Dt. Atualização", "Dt. Registro"] as const
+const pendingRitmColumnLabels = ["RITMs", "Status", "Solicitação", "Operacional", "Dt. Atualização", "Dt. Registro"] as const
 const pendingRitmSkeletonRows = ["ritm-loading-row-a", "ritm-loading-row-b", "ritm-loading-row-c", "ritm-loading-row-d", "ritm-loading-row-e", "ritm-loading-row-f"] as const
 const pendingRitmSkeletonWidths = [
-  ["w-24", "w-16", "w-36", "w-44", "w-40", "w-24", "w-24"],
-  ["w-24", "w-16", "w-40", "w-40", "w-44", "w-24", "w-24"],
-  ["w-24", "w-16", "w-32", "w-44", "w-36", "w-24", "w-24"],
+  ["w-24", "w-16", "w-44", "w-40", "w-24", "w-24"],
+  ["w-24", "w-16", "w-40", "w-44", "w-24", "w-24"],
+  ["w-24", "w-16", "w-44", "w-36", "w-24", "w-24"],
 ] as const
 
 function PendingRitmsSkeletonTable() {
@@ -279,7 +279,6 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
                 <TableRow className="bg-petrobras-blue/5 hover:bg-petrobras-blue/5">
                   <TableHead>RITMs</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Atendente</TableHead>
                   <TableHead>Solicitação</TableHead>
                   <TableHead>Operacional</TableHead>
                   <TableHead>Dt. Atualização</TableHead>
@@ -297,7 +296,6 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
                     <TableRow key={`${baseRowKey}-${occurrence}`} tabIndex={0} aria-selected={isSelected} onClick={() => selectRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectRequest(request) } }} className="cursor-pointer transition-colors odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
                       <TableCell className="font-mono font-semibold">{ritmNumber}</TableCell>
                       <TableCell><Badge variant="outline" className={getServiceNowStatusClasses(displayValue(request.Status))}>{displayValue(request.Status)}</Badge></TableCell>
-                      <TableCell className="max-w-48 truncate" title={displayValue(request.Atendente)}>{displayValue(request.Atendente)}</TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n2)}>{displayValue(request.cat_operacional_n2)}</TableCell>
                       <TableCell className="max-w-48 truncate" title={displayValue(request.cat_operacional_n3)}>{displayValue(request.cat_operacional_n3)}</TableCell>
                       <TableCell className="min-w-40"><span className="inline-flex items-center gap-1.5 text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5" />{formatRequestDate(request.data_atualizacao)}</span></TableCell>
