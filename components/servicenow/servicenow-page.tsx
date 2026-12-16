@@ -52,6 +52,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
   const [queryMessage, setQueryMessage] = useState("")
   const [activeTab, setActiveTab] = useState("consulta")
   const [pendingRitmsPage, setPendingRitmsPage] = useState(1)
+  const [pendingRitmsStatus, setPendingRitmsStatus] = useState("todos")
   const [manualRitmRow, setManualRitmRow] = useState<PendingServiceNowRitm | null>(null)
   const [manualSearchRevision, setManualSearchRevision] = useState(0)
   const pendingRitmsGridRef = useRef<HTMLDivElement>(null)
@@ -186,8 +187,8 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
   }
 
   const { data: pendingRitms = { items: [], page: pendingRitmsPage, limit: 15 as const, hasNext: false }, error: pendingRitmsError, isValidating: isLoadingPendingRitms } = useSWR(
-    ["servicenow", "pending-ritms", pendingRitmsPage],
-    () => gateway.listPendingRitms(pendingRitmsPage),
+    ["servicenow", "pending-ritms", pendingRitmsPage, pendingRitmsStatus],
+    () => gateway.listPendingRitms(pendingRitmsPage, pendingRitmsStatus === "todos" ? undefined : pendingRitmsStatus),
     { revalidateOnFocus: false, keepPreviousData: true },
   )
   useEffect(() => {
@@ -431,7 +432,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
           </Card>
 
           <div ref={pendingRitmsGridRef}>
-            <PendingRitmsTable key={manualSearchRevision} requests={manualRitmRow ? [] : pendingRitms.items} manualRequest={manualRitmRow} page={pendingRitms.page} hasNext={manualRitmRow ? false : pendingRitms.hasNext} onPageChange={setPendingRitmsPage} onSelectRequest={handlePendingRitmSelection} isRefreshing={manualRitmRow ? false : isLoadingPendingRitms} error={manualRitmRow ? "" : pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
+            <PendingRitmsTable key={manualSearchRevision} requests={manualRitmRow ? [] : pendingRitms.items} manualRequest={manualRitmRow} page={pendingRitms.page} hasNext={manualRitmRow ? false : pendingRitms.hasNext} onPageChange={setPendingRitmsPage} statusFilter={pendingRitmsStatus} onStatusChange={(status) => { setPendingRitmsPage(1); setPendingRitmsStatus(status) }} onSelectRequest={handlePendingRitmSelection} isRefreshing={manualRitmRow ? false : isLoadingPendingRitms} error={manualRitmRow ? "" : pendingRitmsError ? "Não foi possível carregar a fila de RITMs pendentes." : ""} />
           </div>
 
           {activeRitm ? <div id="ritm-details" tabIndex={-1} role="region" aria-label={`Detalhes do ${activeRitm.ritmNumber}`} className="flex scroll-mt-6 flex-col gap-4 outline-none" aria-live="polite">

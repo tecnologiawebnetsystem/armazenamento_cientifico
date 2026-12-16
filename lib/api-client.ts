@@ -88,8 +88,9 @@ export async function queryServiceNowRitm(ritmNumber: string) {
   return request<PendingServiceNowRitm | null>(`/api/servicenow/ritms/${encodeURIComponent(ritmNumber)}/query`, { method: "POST" })
 }
 
-export async function getPendingServiceNowRitms(page = 1) {
+export async function getPendingServiceNowRitms(page = 1, status?: string) {
   const query = new URLSearchParams({ page: String(page) })
+  if (status) query.set("status", status)
   return request<PendingServiceNowRitmPage>(`/api/servicenow/ritms/pending?${query}`)
 }
 
