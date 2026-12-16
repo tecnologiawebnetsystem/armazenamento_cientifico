@@ -233,7 +233,7 @@ export function PendingRitmsTable({ requests, manualRequest, page, hasNext, onPa
             <label htmlFor="pending-ritm-filter" className="text-xs font-medium">{manualRequest ? "Filtrar por RITM" : "Filtrar nesta página"}</label>
             <div className="relative">
               <SearchIcon aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input id="pending-ritm-filter" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={manualRequest ? "Número do RITM" : "RITM, status, atendente ou categoria"} className="h-9 rounded-lg border-petrobras-green/20 bg-background pl-9 text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
+              <Input id="pending-ritm-filter" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={manualRequest ? "Número do RITM" : "RITM"} className="h-9 rounded-lg border-petrobras-green/20 bg-background pl-9 text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" />
             </div>
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-56">
