@@ -56,6 +56,8 @@ type NewProjectFormProps = {
   onCancel?: () => void
   onCreated?: (projectId: string) => void
   onBusyChange?: (busy: boolean) => void
+  onDirtyChange?: (dirty: boolean) => void
+  compact?: boolean
 }
 
 export function NewProjectForm({
@@ -63,6 +65,8 @@ export function NewProjectForm({
   onCancel,
   onCreated,
   onBusyChange,
+  onDirtyChange,
+  compact = false,
 }: NewProjectFormProps) {
   const router = useRouter()
   const { areas, isLoading: areasLoading } = useCatalogs()
@@ -79,6 +83,7 @@ export function NewProjectForm({
   const [pastaMae, setPastaMae] = useState("")
   const [descricao, setDescricao] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   const [operationAlert, setOperationAlert] = useState<{ title: string; description: string } | null>(null)
   const [isSyncingNetwork, setIsSyncingNetwork] = useState(false)
   const [syncingFolderName, setSyncingFolderName] = useState("")
@@ -92,6 +97,36 @@ export function NewProjectForm({
   useEffect(() => {
     onBusyChange?.(isBusy)
   }, [isBusy, onBusyChange])
+
+  useEffect(() => {
+    onDirtyChange?.(hasUnsavedChanges)
+  }, [hasUnsavedChanges, onDirtyChange])
+
+  useEffect(() => {
+    if (!compact || !hasUnsavedChanges || isBusy) return
+
+    function warnBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = ""
+    }
+
+    function warnBeforeInternalNavigation(event: MouseEvent) {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      const link = target.closest<HTMLAnchorElement>("a[href]")
+      if (!link || link.target === "_blank" || link.origin !== window.location.origin) return
+      if (window.confirm("Há alterações não salvas. Deseja sair e descartá-las?")) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
+
+    window.addEventListener("beforeunload", warnBeforeUnload)
+    document.addEventListener("click", warnBeforeInternalNavigation, true)
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeUnload)
+      document.removeEventListener("click", warnBeforeInternalNavigation, true)
+    }
+  }, [compact, hasUnsavedChanges, isBusy])
 
   function handleSyncSummaryClose() {
     if (!syncSummary) return
@@ -148,6 +183,7 @@ export function NewProjectForm({
       await syncProjectGroups(project.id).catch(() => undefined)
       await getProjectFolderAccess(project.id).catch(() => undefined)
 
+      setHasUnsavedChanges(false)
       setSyncSummary({
         projectId: project.id,
         projectName: project.nome,
@@ -280,130 +316,77 @@ export function NewProjectForm({
         </DialogContent>
       </Dialog>
 
-      <form onSubmit={handleSubmit} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-        <PageHeader
+      <form onSubmit={handleSubmit} className={compact ? "mx-auto flex min-h-0 w-full flex-1 flex-col" : "mx-auto flex w-full max-w-5xl flex-col gap-6"}>
+        {!compact ? <PageHeader
           eyebrow="Cadastro de área de rede"
           title="Nova área de rede"
           description="Cadastre uma área de rede científica com governança, acesso e armazenamento organizados."
           imageSide="right"
-        />
-        <Card className="sigac-surface overflow-hidden">
-          <CardContent className="px-5 py-6 sm:px-8 sm:py-7">
-            <FieldGroup className="gap-5">
-              <Field>
-                <FieldLabel htmlFor="nome">Área de Rede</FieldLabel>
-                <Input
-                  id="nome"
-                  value={nome}
-                  onChange={(e) => setNome(e.target.value)}
-                  placeholder="Ex.: Caracterização de Reservatórios"
-                />
-              </Field>
-              <Field className="rounded-xl border border-petrobras-green/35 bg-gradient-to-br from-petrobras-green/10 to-petrobras-yellow/10 p-4 shadow-sm shadow-petrobras-green/10">
-                <FieldLabel
-                  htmlFor="area"
-                  className="font-semibold text-petrobras-green"
-                >
-                  1. Área (gerência) responsável
-                </FieldLabel>
-                <Select
-                  value={areaResponsavel}
-                  onValueChange={(value) => {
-                    const selected = areas.find((area) => area.nome === value)
-                    setAreaResponsavel(value ?? "")
-                    setCodigo(
-                      selected?.proximoCodigo ??
-                        `${selected?.prefixo ?? ""}-${String(selected?.next_number ?? 1).padStart(4, "0")}`
-                    )
-                  }}
-                >
-                  <SelectTrigger id="area" disabled={areasLoading}>
-                    <SelectValue
-                      placeholder={
-                        areasLoading
-                          ? "Carregando áreas..."
-                          : "Selecione a área primeiro"
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {areas.map((area) => (
-                        <SelectItem key={area.id} value={area.nome}>
-                          {area.nome} · {area.prefixo}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                <FieldDescription>
-                  O identificador é gerado automaticamente conforme a área
-                  selecionada.
-                </FieldDescription>
-              </Field>
-              <div className="grid gap-4 md:grid-cols-2">
+        /> : null}
+        <Card className={compact ? "sigac-surface flex min-h-0 flex-1 flex-col overflow-hidden" : "sigac-surface overflow-hidden"}>
+          <CardContent className={compact ? "min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5" : "px-5 py-6 sm:px-8 sm:py-7"}>
+            <FieldGroup className={compact ? "gap-4" : "gap-5"}>
+              <section className="flex flex-col gap-3" aria-labelledby="project-identification-heading">
+                {compact ? <h3 id="project-identification-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Identificação</h3> : null}
                 <Field>
-                  <FieldLabel htmlFor="codigo">
-                    Código ou identificador único
-                  </FieldLabel>
-                  <Input
-                    id="codigo"
-                    value={codigo}
-                    readOnly
-                    placeholder="Selecione uma área"
-                  />
+                  <FieldLabel htmlFor="nome">Área de Rede</FieldLabel>
+                  <Input id="nome" value={nome} onChange={(e) => { setNome(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: Caracterização de Reservatórios" />
+                </Field>
+                <Field className="rounded-xl border border-petrobras-green/35 bg-gradient-to-br from-petrobras-green/10 to-petrobras-yellow/10 p-3 shadow-sm shadow-petrobras-green/10 sm:p-4">
+                  <FieldLabel htmlFor="area" className="font-semibold text-petrobras-green">Área (gerência) responsável</FieldLabel>
+                  <Select
+                    value={areaResponsavel}
+                    onValueChange={(value) => {
+                      const selected = areas.find((area) => area.nome === value)
+                      setAreaResponsavel(value ?? "")
+                      setCodigo(selected?.proximoCodigo ?? `${selected?.prefixo ?? ""}-${String(selected?.next_number ?? 1).padStart(4, "0")}`)
+                      setHasUnsavedChanges(true)
+                    }}
+                  >
+                    <SelectTrigger id="area" disabled={areasLoading}>
+                      <SelectValue placeholder={areasLoading ? "Carregando áreas..." : "Selecione a área primeiro"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {areas.map((area) => <SelectItem key={area.id} value={area.nome}>{area.nome} · {area.prefixo}</SelectItem>)}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  <FieldDescription>O identificador é gerado automaticamente conforme a área selecionada.</FieldDescription>
+                </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="codigo">Código ou identificador único</FieldLabel>
+                    <Input id="codigo" value={codigo} readOnly placeholder="Selecione uma área" />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="criadoEm">Data de criação</FieldLabel>
+                    <Input id="criadoEm" type="date" value={criadoEm} onChange={(e) => { setCriadoEm(e.target.value); setHasUnsavedChanges(true) }} />
+                  </Field>
+                </div>
+              </section>
+              <section className="flex flex-col gap-3 border-t border-border/60 pt-4" aria-labelledby="project-governance-heading">
+                {compact ? <h3 id="project-governance-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Governança e acesso</h3> : null}
+                <ResponsibleUserAutocomplete value={gestorProjeto} onChange={(value) => { setGestorProjeto(value); setHasUnsavedChanges(true) }} />
+                <Field>
+                  <FieldLabel htmlFor="snow">Número da tarefa do Snow</FieldLabel>
+                  <Input id="snow" value={numeroTarefaSnow} onChange={(e) => { setNumeroTarefaSnow(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: TASK0041827" />
+                </Field>
+              </section>
+              <section className="flex flex-col gap-3 border-t border-border/60 pt-4" aria-labelledby="project-storage-heading">
+                {compact ? <h3 id="project-storage-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Armazenamento</h3> : null}
+                <Field>
+                  <FieldLabel htmlFor="pasta">Nome da pasta mãe do projeto</FieldLabel>
+                  <Input id="pasta" value={pastaMae} onChange={(e) => { setPastaMae(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: presal-caracterizacao" />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="criadoEm">Data de criação</FieldLabel>
-                  <Input
-                    id="criadoEm"
-                    type="date"
-                    value={criadoEm}
-                    onChange={(e) => setCriadoEm(e.target.value)}
-                  />
+                  <FieldLabel htmlFor="descricao">Descrição</FieldLabel>
+                  <Textarea id="descricao" value={descricao} onChange={(e) => { setDescricao(e.target.value); setHasUnsavedChanges(true) }} placeholder="Descreva o objetivo e o escopo da área de rede." rows={compact ? 2 : 4} />
                 </Field>
-              </div>
-              <ResponsibleUserAutocomplete
-                value={gestorProjeto}
-                onChange={setGestorProjeto}
-              />
-              <div className="grid gap-4 md:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="snow">
-                    Número da tarefa do Snow
-                  </FieldLabel>
-                  <Input
-                    id="snow"
-                    value={numeroTarefaSnow}
-                    onChange={(e) => setNumeroTarefaSnow(e.target.value)}
-                    placeholder="Ex.: TASK0041827"
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="pasta">
-                    Nome da pasta mãe do projeto
-                  </FieldLabel>
-                  <Input
-                    id="pasta"
-                    value={pastaMae}
-                    onChange={(e) => setPastaMae(e.target.value)}
-                    placeholder="Ex.: presal-caracterizacao"
-                  />
-                </Field>
-              </div>
-              <Field>
-                <FieldLabel htmlFor="descricao">Descrição</FieldLabel>
-                <Textarea
-                  id="descricao"
-                  value={descricao}
-                  onChange={(e) => setDescricao(e.target.value)}
-                  placeholder="Descreva o objetivo e o escopo da área de rede."
-                  rows={4}
-                />
-              </Field>
+              </section>
             </FieldGroup>
           </CardContent>
-          <CardFooter className="justify-end gap-2 border-t border-petrobras-green/15 bg-petrobras-green/5 px-5 py-4 sm:px-8">
+          <CardFooter className={compact ? "shrink-0 justify-end gap-2 border-t border-petrobras-green/15 bg-petrobras-green/5 px-4 py-3 sm:px-5" : "justify-end gap-2 border-t border-petrobras-green/15 bg-petrobras-green/5 px-5 py-4 sm:px-8"}>
             <Button
               type="button"
               variant="outline"
