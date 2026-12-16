@@ -239,6 +239,11 @@ O frontend está na raiz do repositório, é uma aplicação Next.js 16 com App 
 3. O backend valida sessão, payload e permissão.
 4. O componente atualiza loading, dados, estado vazio ou erro.
 
+### Títulos e tabela ServiceNow
+
+- O título padrão das páginas é `SIGAC | Petrobras`, definido em `app/layout.tsx` e também aplicado à rota ServiceNow. A página `/sigac-aida` mantém seu título específico: `SIGAC-AIDA | Explorador de chamados`.
+- Na tabela de RITMs em `components/servicenow/pending-ritms-table.tsx`, a coluna Status recebe espaço suficiente e os badges podem quebrar linha dentro da própria célula. A tabela tem largura mínima de 70rem; em telas estreitas, o contêiner permite rolagem horizontal para evitar sobreposição entre colunas.
+
 ### Comandos
 
 ```bash
