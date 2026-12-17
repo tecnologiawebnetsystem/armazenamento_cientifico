@@ -93,6 +93,16 @@ def test_runtime_role_receives_project_delete_permissions(script: ScriptDirector
     assert "REVOKE DELETE ON TABLE {schema}.{table} FROM {runtime_role}" in source
 
 
+def test_audit_logs_are_append_only_for_runtime_role(script: ScriptDirectory):
+    revision = script.get_revision("5e9a1c7d3b42")
+    source = Path(revision.path).read_text(encoding="utf-8")
+
+    assert "BEFORE UPDATE OR DELETE ON {SCHEMA}.activity_logs" in source
+    assert "BEFORE TRUNCATE ON {SCHEMA}.activity_logs" in source
+    assert "REVOKE UPDATE, DELETE, TRUNCATE" in source
+    assert "GRANT SELECT, INSERT" in source
+
+
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_database_revision_matches_head(script: ScriptDirectory):

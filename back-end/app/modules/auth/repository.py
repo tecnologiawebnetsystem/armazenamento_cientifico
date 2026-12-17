@@ -1,14 +1,12 @@
-import json
 import logging
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
-from uuid import uuid4
 
 from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.audit.models import ActivityLog
+from app.modules.audit.repository import ActivityLogRepository
 from app.modules.auth.models import UserSession
 from app.modules.catalogs.models import Permission, ProfilePermission
 from app.modules.users.models import Profile, User
@@ -146,18 +144,15 @@ class AuthRepository:
             )
         )
 
-    def add_authorization_log(self, *, user_id: str, session_id: str, details: dict[str, Any]) -> None:
-        self.database.add(
-            ActivityLog(
-                id=str(uuid4()),
-                user_id=user_id,
-                action="cav4_authorization",
-                entity="session",
-                entity_id=session_id,
-                details=json.dumps(details, ensure_ascii=False),
-                result="success",
-                created_at=datetime.now(UTC),
-            )
+    async def add_authorization_log(self, *, user_id: str, session_id: str, details: dict[str, Any]) -> None:
+        await ActivityLogRepository(self.database).create(
+            user_id=user_id,
+            action="cav4_authorization",
+            entity="session",
+            entity_id=session_id,
+            details={**details, "origem_evento": "servidor"},
+            result="sucesso",
+            commit=False,
         )
 
     async def delete_session(self, session_id: str) -> None:

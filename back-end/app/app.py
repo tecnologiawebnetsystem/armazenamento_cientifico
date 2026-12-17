@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+import app.db.session as database_session
 from app.api.routes.cav4_auth import email_router as email_auth_router
 from app.api.routes.cav4_auth import router as cav4_auth_router
 from app.api.routes.health import legacy_router as legacy_health_router
@@ -16,7 +17,6 @@ from app.api.routes.health import router as health_router
 from app.core.config import settings
 from app.core.exceptions import AppException
 from app.core.logging import configure_logging, reset_request_id, set_request_id
-from app.db.session import disconnect, session_factory
 from app.modules.audit.module import router as audit_router
 from app.modules.audit.repository import ActivityLogRepository
 from app.modules.catalogs.module import router as catalogs_router
@@ -55,7 +55,7 @@ async def lifespan(_: FastAPI):
     try:
         yield
     finally:
-        await disconnect()
+        await database_session.disconnect()
         logger.info("application_shutdown complete=true")
 
 
@@ -95,18 +95,18 @@ def create_app() -> FastAPI:
             extra={"request_id": request_id, "method": request.method, "path": request.url.path},
         )
         response = None
-        result = "sucesso"
         try:
             response = await call_next(request)
-            result = "sucesso" if response.status_code < 400 else "erro"
-        except Exception:
-            result = "erro"
-            raise
         finally:
             duration_ms = (perf_counter() - started_at) * 1000
-            if request.url.path != "/api/audit/events" and not getattr(request.state, "audit_skip", False) and session_factory is not None:
+            try:
+                database_session.configure_engine()
+            except Exception:
+                logger.exception("audit_engine_configuration_failed correlation_id=%s", request_id)
+            skip_logged_event = request.url.path == "/api/audit/events" and response is not None and response.status_code < 400
+            if not skip_logged_event and not getattr(request.state, "audit_skip", False) and database_session.session_factory is not None:
                 try:
-                    async with session_factory() as audit_session:
+                    async with database_session.session_factory() as audit_session:
                         user = getattr(request.state, "audit_user", {})
                         # O user_id de negócio do SIGAC é o código, por exemplo GFZ3; não o UUID técnico da sessão.
                         user_id = str(
@@ -119,13 +119,37 @@ def create_app() -> FastAPI:
                             or user.get("id")
                             or ""
                         ) if isinstance(user, dict) else ""
+                        status_code = response.status_code if response is not None else 500
+                        action = getattr(request.state, "audit_action", "consulta" if request.method in {"GET", "HEAD"} else "alteracao")
+                        entity = getattr(request.state, "audit_entity", "requisicao")
+                        is_auth_route = request.url.path.startswith("/api/auth/cav4") and not request.url.path.endswith("/logout")
+                        is_logout_route = request.url.path.startswith("/api/auth/") and request.url.path.endswith("/logout")
+                        if is_logout_route:
+                            action = "logout"
+                            entity = "sessao"
+                        elif is_auth_route:
+                            action = "login" if status_code < 400 else "login-falha"
+                            entity = "sessao"
+                        elif status_code in {401, 403}:
+                            action = "acesso-negado"
+                        elif status_code == 422:
+                            action = "tentativa-invalida"
+                        details = {
+                            "status_code": status_code,
+                            "origem_evento": "servidor",
+                            "nivel": getattr(request.state, "audit_level", "essencial"),
+                            "user_agent_servidor": (request.headers.get("user-agent") or "")[:512],
+                            **getattr(request.state, "audit_details", {}),
+                        }
+                        if status_code in {401, 403}:
+                            details["motivo_resultado"] = "A requisição não foi autorizada."
                         await ActivityLogRepository(audit_session).create(
                             user_id=user_id,
-                            action=getattr(request.state, "audit_action", "consulta" if request.method in {"GET", "HEAD"} else "alteracao"),
-                            entity=getattr(request.state, "audit_entity", "requisicao"),
+                            action=action,
+                            entity=entity,
                             entity_id=getattr(request.state, "audit_entity_id", None),
-                            details={"status_code": response.status_code if response is not None else 500, "level": getattr(request.state, "audit_level", "essencial"), **getattr(request.state, "audit_details", {})},
-                            result=result,
+                            details=details,
+                            result="erro" if status_code >= 400 else "sucesso",
                             project_id=getattr(request.state, "audit_project_id", None),
                             correlation_id=request_id,
                             http_method=request.method,

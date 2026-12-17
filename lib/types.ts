@@ -267,7 +267,7 @@ export interface ActivityLog {
   entidadeId: string
   detalhes: string
   criadoEm: string
-  resultado?: "sucesso" | "erro"
+  resultado?: "sucesso" | "erro" | "informativo"
   correlacaoId?: string | null
   metodoHttp?: string | null
   rota?: string | null
