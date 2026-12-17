@@ -24,6 +24,9 @@ down_revision: str | None = None
 branch_labels: Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+SCHEMA = "a25034"
+RUNTIME_ROLE = '"a25034d_aplicacao"'
+
 
 def upgrade() -> None:
     op.create_table(
@@ -324,6 +327,39 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("menu_id", "permission_id"),
     )
 
+    op.create_table(
+        "servicenow_query_logs",
+        sa.Column("id", sa.String(length=36), nullable=False),
+        sa.Column("ritm_number", sa.String(length=32), nullable=False),
+        sa.Column("actor", sa.String(length=255), nullable=False),
+        sa.Column("status", sa.String(length=32), nullable=False),
+        sa.Column("duration_ms", sa.Integer(), nullable=False),
+        sa.Column("message", sa.Text(), nullable=False),
+        sa.Column("correlation_id", sa.String(length=36), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.PrimaryKeyConstraint("id"),
+        schema=SCHEMA,
+    )
+    op.create_table(
+        "servicenow_ritm_presence",
+        sa.Column("id", sa.String(length=36), nullable=False),
+        sa.Column("ritm_number", sa.String(length=32), nullable=False),
+        sa.Column("actor_id", sa.String(length=255), nullable=False),
+        sa.Column("actor_key", sa.String(length=80), nullable=False),
+        sa.Column("actor_name", sa.String(length=200), nullable=False),
+        sa.Column("client_id", sa.String(length=36), nullable=False),
+        sa.Column("last_seen_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+        sa.PrimaryKeyConstraint("id"),
+        sa.UniqueConstraint(
+            "ritm_number",
+            "actor_id",
+            "client_id",
+            name="uq_servicenow_ritm_presence_ritm_actor_client",
+        ),
+        schema=SCHEMA,
+    )
+
     # Índices que refletem `index=True` nos models (não recriados pelas UniqueConstraint acima).
     op.create_index("ix_users_user_id", "users", ["user_id"], unique=True)
     op.create_index("ix_users_profile_id", "users", ["profile_id"])
@@ -350,7 +386,35 @@ def upgrade() -> None:
     op.create_index("ix_activity_logs_entity", "activity_logs", ["entity"])
     op.create_index("ix_activity_logs_created_at", "activity_logs", ["created_at"])
     op.create_index("ix_activity_logs_correlation_id", "activity_logs", ["correlation_id"])
-
+    for column in ("ritm_number", "status", "correlation_id", "created_at"):
+        op.create_index(
+            f"ix_servicenow_query_logs_{column}",
+            "servicenow_query_logs",
+            [column],
+            schema=SCHEMA,
+        )
+    op.create_index(
+        "ix_servicenow_ritm_presence_ritm_expiry",
+        "servicenow_ritm_presence",
+        ["ritm_number", "expires_at"],
+        schema=SCHEMA,
+    )
+    op.create_index(
+        "ix_servicenow_ritm_presence_expires_at",
+        "servicenow_ritm_presence",
+        ["expires_at"],
+        schema=SCHEMA,
+    )
+    op.execute(
+        sa.text(
+            f"GRANT SELECT, INSERT ON TABLE {SCHEMA}.servicenow_query_logs TO {RUNTIME_ROLE}"
+        )
+    )
+    op.execute(
+        sa.text(
+            f"GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE {SCHEMA}.servicenow_ritm_presence TO {RUNTIME_ROLE}"
+        )
+    )
 
 
 def downgrade() -> None:

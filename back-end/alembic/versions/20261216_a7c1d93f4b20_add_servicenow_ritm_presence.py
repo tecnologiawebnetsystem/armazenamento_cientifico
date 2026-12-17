@@ -36,18 +36,21 @@ def upgrade() -> None:
             name="uq_servicenow_ritm_presence_ritm_actor_client",
         ),
         schema=SCHEMA,
+        if_not_exists=True,
     )
     op.create_index(
         "ix_servicenow_ritm_presence_ritm_expiry",
         "servicenow_ritm_presence",
         ["ritm_number", "expires_at"],
         schema=SCHEMA,
+        if_not_exists=True,
     )
     op.create_index(
         "ix_servicenow_ritm_presence_expires_at",
         "servicenow_ritm_presence",
         ["expires_at"],
         schema=SCHEMA,
+        if_not_exists=True,
     )
     op.execute(
         sa.text(
