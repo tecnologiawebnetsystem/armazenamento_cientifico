@@ -15,6 +15,7 @@ import type { PendingServiceNowRitm, ServiceNowGateway } from "@/lib/servicenow"
 import { getServiceNowStatusClasses, getServiceNowStatusTextClass } from "@/components/servicenow/status-colors"
 import { RitmPresence } from "@/components/servicenow/ritm-presence"
 import { ProjectCreationWindow } from "@/components/servicenow/project-creation-window"
+import { getRitmColorTheme } from "@/components/servicenow/ritm-color-theme"
 import { useSession } from "@/hooks/use-session"
 
 type SavedRitmTab = { id: string; ritmNumber: string }
@@ -386,12 +387,13 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
                 const rawStatus = displayValue(tab.request.Status)
                 const statusLabel = getTabStatusLabel(rawStatus)
                 const isActive = tab.id === activeRequestTabId
-                return <div key={tab.id} role="presentation" draggable onDragStart={() => setDraggedTabId(tab.id)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggedTabId) moveRequestTab(draggedTabId, tab.id); setDraggedTabId(null) }} onDragEnd={() => setDraggedTabId(null)} className={`flex shrink-0 items-center rounded-lg border ${isActive ? "border-primary bg-primary shadow-sm" : "border-border/70 bg-background/70"} ${draggedTabId === tab.id ? "opacity-50" : ""}`}>
-                  <button type="button" role="tab" aria-selected={isActive} aria-describedby="ritm-tabs-hint" aria-label={`${label}, status ${statusLabel}. Use Alt e as setas para reordenar.`} onKeyDown={(event) => { if (event.altKey && event.key === "ArrowLeft") { event.preventDefault(); moveTabByKeyboard(tab.id, -1) } else if (event.altKey && event.key === "ArrowRight") { event.preventDefault(); moveTabByKeyboard(tab.id, 1) } }} onClick={() => setActiveRequestTabId(tab.id)} className={`flex items-center gap-2 rounded-l-lg px-3 py-2 text-xs font-semibold ${isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                const colorTheme = getRitmColorTheme(label)
+                return <div key={tab.id} role="presentation" draggable onDragStart={() => setDraggedTabId(tab.id)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggedTabId) moveRequestTab(draggedTabId, tab.id); setDraggedTabId(null) }} onDragEnd={() => setDraggedTabId(null)} className={`flex shrink-0 items-center rounded-lg border shadow-sm ${isActive ? colorTheme.activeTab : colorTheme.inactiveTab} ${draggedTabId === tab.id ? "opacity-50" : ""}`}>
+                  <button type="button" role="tab" aria-selected={isActive} aria-describedby="ritm-tabs-hint" aria-label={`${label}, status ${statusLabel}. Use Alt e as setas para reordenar.`} onKeyDown={(event) => { if (event.altKey && event.key === "ArrowLeft") { event.preventDefault(); moveTabByKeyboard(tab.id, -1) } else if (event.altKey && event.key === "ArrowRight") { event.preventDefault(); moveTabByKeyboard(tab.id, 1) } }} onClick={() => setActiveRequestTabId(tab.id)} className={`flex items-center gap-2 rounded-l-lg px-3 py-2 text-xs font-semibold ${isActive ? "text-primary-foreground" : "opacity-80 hover:opacity-100"}`}>
                     <span>{label}</span>
                     <span title={`Status: ${statusLabel}`} aria-hidden="true" className={`size-2.5 shrink-0 rounded-full border ${getServiceNowStatusClasses(statusLabel)}`} />
                   </button>
-                  <Button type="button" variant="ghost" size="icon" aria-label={`Fechar aba ${label}`} onClick={() => closeRequestTab(tab.id)} className={`mr-1 size-6 rounded-md ${isActive ? "text-primary-foreground/75 hover:bg-primary-foreground/10 hover:text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}><XIcon aria-hidden="true" className="size-3.5" /></Button>
+                  <Button type="button" variant="ghost" size="icon" aria-label={`Fechar aba ${label}`} onClick={() => closeRequestTab(tab.id)} className={`mr-1 size-6 rounded-md ${isActive ? "text-primary-foreground/75 hover:bg-primary-foreground/10 hover:text-primary-foreground" : "opacity-80 hover:opacity-100"}`}><XIcon aria-hidden="true" className="size-3.5" /></Button>
                 </div>
               })}
             </div>
