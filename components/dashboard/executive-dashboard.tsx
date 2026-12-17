@@ -135,13 +135,13 @@ export function ExecutiveDashboard({ role, canCreateProject, projects, totalMemb
       <p className="text-xs text-muted-foreground">Dados consultados em {formatActivityDate(consultedAt)} · Fonte: banco de dados</p>
 
       <section className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-        <Card className="sigac-surface border-0 ring-1 ring-border/70">
+        <Card className="sigac-surface !bg-petrobras-green/8 border-0 ring-1 ring-border/70">
           <CardContent className="flex flex-col gap-5 p-5 sm:p-6">
             <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-bold tracking-[0.16em] text-primary uppercase">Portfólio</p><h2 className="mt-1 font-heading text-lg font-semibold">Áreas de rede em destaque</h2><p className="mt-1 text-sm text-muted-foreground">Acesso rápido ao que está em operação.</p></div><span className="flex size-9 items-center justify-center rounded-lg bg-muted/60 text-primary"><FolderKanbanIcon className="size-4" /></span></div>
             {featuredProjects.length ? <div className="divide-y divide-border/70 rounded-lg border border-border/70">{featuredProjects.map((project) => <Link key={project.id} href={`/projetos/${project.id}`} className="flex items-center justify-between gap-4 px-3.5 py-3 transition-colors first:rounded-t-lg last:rounded-b-lg hover:bg-muted/50"><span className="flex min-w-0 items-center gap-2.5 truncate text-sm font-medium"><span className="size-1.5 shrink-0 rounded-full bg-petrobras-green" />{project.nome}</span><Badge variant="outline" className="border-petrobras-green/25 text-petrobras-green">Ativo</Badge></Link>)}</div> : <p className="rounded-lg bg-muted/40 p-4 text-sm text-muted-foreground">Nenhum projeto ativo no seu escopo.</p>}
           </CardContent>
         </Card>
-        <Card className="sigac-surface border-0 ring-1 ring-border/70">
+        <Card className="sigac-surface !bg-petrobras-yellow/8 border-0 ring-1 ring-border/70">
           <CardContent className="flex flex-col gap-5 p-5 sm:p-6"><div><p className="text-[10px] font-bold tracking-[0.16em] text-primary uppercase">Prioridades</p><h2 className="mt-1 font-heading text-lg font-semibold">Próxima atenção</h2><p className="mt-1 text-sm text-muted-foreground">Somente o que pode exigir uma ação.</p></div><div className="flex flex-col gap-2.5"><Link href="/relatorios" className="flex items-center justify-between rounded-lg border border-border/70 bg-muted/30 p-3.5 transition-colors hover:bg-muted/50"><span className="flex items-center gap-2 text-sm"><span className="size-2 rounded-full bg-petrobras-yellow" />Inconsistências identificadas</span><strong className="font-heading text-xl">{inconsistencias}</strong></Link><div className="flex items-center justify-between rounded-lg border border-border/70 bg-muted/30 p-3.5"><span className="flex items-center gap-2 text-sm"><span className="size-2 rounded-full bg-muted-foreground/50" />Áreas de rede pausadas</span><strong className="font-heading text-xl">{attention}</strong></div></div></CardContent>
         </Card>
       </section>
