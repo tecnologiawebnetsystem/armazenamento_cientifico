@@ -427,8 +427,8 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
         </TabsList>
 
         <TabsContent value="consulta" className="flex flex-col gap-3">
-          <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
-            <CardHeader className="border-b border-petrobras-green/10 bg-petrobras-green/5 gap-1 px-4 py-3">
+          <Card className="overflow-hidden rounded-2xl border-petrobras-orange/20 bg-petrobras-orange/10 py-0 shadow-[var(--sigac-shadow-surface)]">
+            <CardHeader className="border-b border-petrobras-orange/15 bg-petrobras-orange/15 gap-1 px-4 py-3">
               <CardTitle className="flex items-center gap-2 text-sm"><span className="grid size-7 place-items-center rounded-lg bg-petrobras-green/10 text-primary"><SearchIcon aria-hidden="true" className="size-4" /></span>Buscar RITM por número</CardTitle>
               <CardDescription className="text-xs">Use a busca manual somente para solicitações que não aparecem na fila. Os dados do chamado e dos acessos são carregados automaticamente.</CardDescription>
             </CardHeader>
