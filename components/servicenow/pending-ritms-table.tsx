@@ -214,6 +214,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
   const canCreateProject = Boolean(user?.permissions?.includes("projeto.criar"))
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false)
   const [isCreateProjectMinimized, setIsCreateProjectMinimized] = useState(false)
+  const [projectDialogRitm, setProjectDialogRitm] = useState("")
   const [projectDialogPosition, setProjectDialogPosition] = useState<{ left: number; top: number } | null>(null)
   const [isProjectCreationBusy, setIsProjectCreationBusy] = useState(false)
   const [isProjectFormDirty, setIsProjectFormDirty] = useState(false)
@@ -463,7 +464,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
             <h3 className="text-sm font-semibold tracking-tight">Dados do formulário · {displayValue(selectedRequest.IDENTIFICADOR_PAI)}</h3>
             <p className="mt-1 text-xs text-muted-foreground">Campos e valores disponíveis nesta solicitação.</p>
           </div>
-          {canCreateProject ? <Button type="button" onClick={() => setIsCreateProjectOpen(true)} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
+          {canCreateProject ? <Button type="button" onClick={() => { setProjectDialogRitm(displayValue(selectedRequest?.IDENTIFICADOR_PAI)); setIsCreateProjectOpen(true) }} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
         </div>
         {selectedFormFields.length > 0 ? <div className="overflow-hidden rounded-xl border border-petrobras-green/15 bg-background shadow-sm">
           <Table className="table-fixed text-xs [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal [&_td]:text-xs">
@@ -578,6 +579,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
           }
           setIsCreateProjectOpen(true)
           setIsCreateProjectMinimized(false)
+          setProjectDialogRitm(displayValue(selectedRequest?.IDENTIFICADOR_PAI))
           setProjectDialogPosition(null)
         }}
         modal={false}
@@ -594,7 +596,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
         >
           <div
             role="group"
-            aria-label="Controles do formulário de nova área de rede. Use Alt e as setas para mover; Shift aumenta o deslocamento."
+            aria-label={`Controles do formulário de nova área de rede${projectDialogRitm ? ` para o RITM ${projectDialogRitm}` : ""}. Use Alt e as setas para mover; Shift aumenta o deslocamento.`}
             aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
             tabIndex={0}
             onKeyDown={moveProjectDialogWithKeyboard}
@@ -606,6 +608,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
           >
             <GripVerticalIcon aria-hidden="true" className="size-4 shrink-0" />
             <span className="min-w-0 flex-1 truncate">Nova Área de Rede</span>
+            {projectDialogRitm ? <Badge variant="outline" className="shrink-0 border-petrobras-green/25 bg-background px-2 py-1 font-mono text-[11px] text-petrobras-green">RITM {projectDialogRitm}</Badge> : null}
             <Button type="button" variant="ghost" size="icon-sm" aria-label="Centralizar formulário" disabled={isProjectCreationBusy} onClick={centerProjectDialog} className="shrink-0">
               <LocateFixedIcon aria-hidden="true" />
             </Button>
@@ -623,8 +626,8 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
             {!isProjectCreationBusy ? <Button type="button" variant="ghost" size="icon-sm" aria-label="Fechar formulário" onClick={() => closeProjectCreation()} className="shrink-0"><XIcon aria-hidden="true" /></Button> : null}
           </div>
           <DialogHeader className="sr-only">
-            <DialogTitle>Nova Área de Rede</DialogTitle>
-            <DialogDescription>Cadastre uma nova área de rede sem sair do atendimento do RITM.</DialogDescription>
+            <DialogTitle>Nova Área de Rede{projectDialogRitm ? ` — RITM ${projectDialogRitm}` : ""}</DialogTitle>
+            <DialogDescription>Cadastre uma nova área de rede vinculada ao RITM selecionado.</DialogDescription>
           </DialogHeader>
           <div className="flex min-h-0 flex-1 flex-col" hidden={isCreateProjectMinimized}>
             {user ? <NewProjectForm
