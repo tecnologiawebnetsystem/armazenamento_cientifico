@@ -57,14 +57,14 @@ function StatCard({
   tone?: "green" | "yellow" | "blue" | "teal"
   }) {
   const surfaceTone = {
-  green: "border-t-petrobras-green bg-petrobras-green/5 hover:ring-petrobras-green/40",
-  yellow: "border-t-petrobras-yellow bg-petrobras-yellow/10 hover:ring-petrobras-yellow/35",
-  blue: "border-t-petrobras-blue bg-petrobras-blue/5 hover:ring-petrobras-blue/35",
-  teal: "border-t-petrobras-teal bg-petrobras-teal/5 hover:ring-petrobras-teal/35",
+  green: "!border-t-petrobras-green !bg-petrobras-green/8 hover:ring-petrobras-green/40",
+  yellow: "!border-t-petrobras-yellow !bg-petrobras-yellow/10 hover:ring-petrobras-yellow/35",
+  blue: "!border-t-petrobras-blue !bg-petrobras-blue/8 hover:ring-petrobras-blue/35",
+  teal: "!border-t-petrobras-teal !bg-petrobras-teal/8 hover:ring-petrobras-teal/35",
   }[tone]
 
   return (
-  <div className={`sigac-surface flex items-center gap-3 rounded-xl border border-border/70 border-t-4 p-4 shadow-sm ring-1 ring-border/40 transition-all duration-200 hover:-translate-y-1 hover:shadow-md ${surfaceTone}`}>
+  <div className={`sigac-surface flex items-center gap-3 rounded-xl border border-border/70 !border-t-4 p-4 shadow-sm ring-1 ring-border/40 transition-all duration-200 hover:-translate-y-1 hover:shadow-md ${surfaceTone}`}>
   <div className={`flex size-12 items-center justify-center rounded-xl ring-1 ring-inset ring-border/15 ${accent ?? "bg-petrobras-green/10 text-petrobras-green"}`}>
   <Icon className="size-5" />
   </div>

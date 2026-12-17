@@ -113,14 +113,14 @@ export function ExecutiveDashboard({ role, canCreateProject, projects, totalMemb
       <section aria-label="Indicadores essenciais" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {indicators.map((item) => {
           const tone = item.tone === "yellow"
-            ? { background: "bg-petrobras-yellow/20", color: "text-accent-foreground", ring: "ring-petrobras-yellow/45", progress: "bg-petrobras-yellow", surface: "border-t-petrobras-yellow !bg-petrobras-yellow/10", hover: "hover:ring-petrobras-yellow/45" }
+            ? { background: "bg-petrobras-yellow/20", color: "text-accent-foreground", ring: "ring-petrobras-yellow/45", progress: "bg-petrobras-yellow", surface: "!border-t-petrobras-yellow !bg-petrobras-yellow/10", hover: "hover:ring-petrobras-yellow/45" }
             : item.tone === "blue"
-              ? { background: "bg-petrobras-blue/10", color: "text-petrobras-blue", ring: "ring-petrobras-blue/25", progress: "bg-petrobras-blue/75", surface: "border-t-petrobras-blue !bg-petrobras-blue/8", hover: "hover:ring-petrobras-blue/35" }
-              : { background: "bg-petrobras-green/10", color: "text-petrobras-green", ring: "ring-petrobras-green/25", progress: "bg-petrobras-green/70", surface: "border-t-petrobras-green !bg-petrobras-green/8", hover: "hover:ring-petrobras-green/50" }
+              ? { background: "bg-petrobras-blue/10", color: "text-petrobras-blue", ring: "ring-petrobras-blue/25", progress: "bg-petrobras-blue/75", surface: "!border-t-petrobras-blue !bg-petrobras-blue/8", hover: "hover:ring-petrobras-blue/35" }
+              : { background: "bg-petrobras-green/10", color: "text-petrobras-green", ring: "ring-petrobras-green/25", progress: "bg-petrobras-green/70", surface: "!border-t-petrobras-green !bg-petrobras-green/8", hover: "hover:ring-petrobras-green/50" }
 
           return (
             <Link key={item.label} href={item.href} className="group sigac-focus-ring rounded-xl">
-              <Card className={`sigac-surface h-full border border-border/70 border-t-4 ${tone.surface} shadow-sm ring-1 ring-border/40 transition-all duration-300 hover:-translate-y-1 ${tone.hover} hover:shadow-lg`}>
+              <Card className={`sigac-surface h-full border border-border/70 !border-t-4 ${tone.surface} shadow-sm ring-1 ring-border/40 transition-all duration-300 hover:-translate-y-1 ${tone.hover} hover:shadow-lg`}>
                 <CardContent className="flex items-center gap-4 p-5 sm:p-6">
                   <span className={`flex size-14 shrink-0 items-center justify-center rounded-xl ${tone.background} ${tone.color} ring-1 ring-inset ${tone.ring}`}><item.icon className="size-6" /></span>
                   <span className="min-w-0 flex-1"><strong className="block font-heading text-3xl font-bold tracking-tight">{item.value}</strong><span className="mt-1 block text-sm text-muted-foreground">{item.label}</span><span className="mt-3 block h-1 w-20 rounded-full bg-muted"><span className={`block h-full w-2/3 rounded-full ${tone.progress}`} /></span></span>
