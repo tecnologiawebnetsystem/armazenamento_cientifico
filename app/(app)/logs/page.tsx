@@ -312,11 +312,11 @@ export default function LogsPage() {
 
   const users = new Set(allLogs.map((log) => log.userId)).size
   const errors = allLogs.filter((log) => log.resultado === "erro").length
-  const metricCards: Array<[string, number, LucideIcon]> = [
-    ["Eventos nesta página", allLogs.length, ActivityIcon],
-    ["Usuários observados", users, UserRoundIcon],
-    ["Ações distintas", actions.length, ShieldCheckIcon],
-    ["Falhas nesta página", errors, errors ? XIcon : ShieldCheckIcon],
+  const metricCards: Array<[string, number, LucideIcon, string, string]> = [
+    ["Eventos nesta página", allLogs.length, ActivityIcon, "border-t-petrobras-green bg-petrobras-green/5 text-petrobras-green", "border-petrobras-green/15 bg-petrobras-green/10 text-petrobras-green"],
+    ["Usuários observados", users, UserRoundIcon, "border-t-petrobras-yellow bg-petrobras-yellow/10 text-petrobras-blue", "border-petrobras-yellow/25 bg-petrobras-yellow/20 text-petrobras-blue"],
+    ["Ações distintas", actions.length, ShieldCheckIcon, "border-t-petrobras-blue bg-petrobras-blue/5 text-petrobras-blue", "border-petrobras-blue/15 bg-petrobras-blue/10 text-petrobras-blue"],
+    ["Falhas nesta página", errors, errors ? XIcon : ShieldCheckIcon, errors ? "border-t-destructive bg-destructive/5 text-destructive" : "border-t-petrobras-teal bg-petrobras-teal/5 text-petrobras-teal", errors ? "border-destructive/15 bg-destructive/10 text-destructive" : "border-petrobras-teal/15 bg-petrobras-teal/10 text-petrobras-teal"],
   ]
 
   if (isLoading && !data) return <main className="flex flex-col gap-6"><PageHeader eyebrow="Governança de acesso · rastreabilidade" title="Logs de auditoria" imageSide="right" imageSrc="/images/reports-team-banner.png" /><PetrobrasLoading label="Carregando trilha de auditoria..." /></main>
@@ -330,7 +330,7 @@ export default function LogsPage() {
       imageSide="right" imageSrc="/images/reports-team-banner.png"
     />
     <section aria-label="Indicadores da auditoria" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {metricCards.map(([label, value, Icon]) => <Card key={String(label)} className="gap-3 rounded-xl border-border/70 py-4 shadow-sm"><CardContent className="flex items-center justify-between"><div><p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{value}</p></div><div className="rounded-lg border border-primary/10 bg-primary/[0.07] p-2 text-primary"><Icon className="size-5" /></div></CardContent></Card>)}
+      {metricCards.map(([label, value, Icon, cardTone, iconTone]) => <Card key={label} className={`gap-3 rounded-xl border border-border/70 border-t-4 ${cardTone} py-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md`}><CardContent className="flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-1 font-mono text-3xl font-bold tabular-nums text-foreground">{value}</p></div><div className={`rounded-xl border p-3 ${iconTone}`}><Icon className="size-5" /></div></CardContent></Card>)}
     </section>
 
     <section aria-label="Verificação de integridade da auditoria" className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">

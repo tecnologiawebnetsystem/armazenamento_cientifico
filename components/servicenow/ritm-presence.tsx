@@ -48,16 +48,21 @@ export function RitmPresence({ ritmNumber }: RitmPresenceProps) {
   const analysts = data?.analysts ?? []
   if (analysts.length === 0) return null
 
+  const analystNames = analysts.map((analyst) => analyst.name.trim() || analyst.key)
+
   return (
     <p
       role="status"
       aria-live="polite"
-      className="mt-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-petrobras-blue/15 bg-petrobras-blue/5 px-2.5 py-1.5 text-xs text-muted-foreground"
+      className="mt-2 flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-5 text-foreground"
     >
-      <EyeIcon aria-hidden="true" className="size-3.5 shrink-0 text-petrobras-blue" />
-      <span>Também visualizando:</span>
-      <span className="truncate font-semibold text-foreground">
-        {analysts.map((analyst) => analyst.key).join(", ")}
+      <EyeIcon aria-hidden="true" className="size-3.5 shrink-0 text-warning-foreground" />
+      <span>
+        <span className="font-semibold">Também estão vendo este RITM:</span>{" "}
+        {analystNames.join(", ")}.
+      </span>
+      <span className="text-muted-foreground">
+        Combine antes de fazer alterações. Este aviso indica visualização, não processamento.
       </span>
     </p>
   )
