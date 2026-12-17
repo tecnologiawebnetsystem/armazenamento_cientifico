@@ -93,6 +93,9 @@ const routeLabels: Record<string, string> = {
 const entityLabels: Record<string, string> = {
   mapa_acessos: "Mapa de acessos",
   relatorio: "Relatório",
+  relatorio_projetos: "Relatório de áreas de rede",
+  requisicao: "Requisição",
+  interface: "Evento da interface",
   logs_auditoria: "Logs de auditoria",
   servicenow: "ServiceNow",
   servicenow_historico: "Histórico do ServiceNow",
@@ -142,29 +145,69 @@ function displayEntity(entity: string) {
   return entityLabels[entity] ?? entity.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())
 }
 
+function isTechnicalAuditIdentifier(value: string) {
+  const normalized = value.trim()
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(normalized)
+    || /^[0-9a-f]{32,}$/i.test(normalized)
+}
+
+function firstReadableAuditValue(values: unknown[]) {
+  return values.find((value): value is string =>
+    typeof value === "string"
+    && value.trim().length > 0
+    && value.trim() !== "-"
+    && value.trim() !== "—"
+    && !isTechnicalAuditIdentifier(value),
+  )?.trim()
+}
+
 function displayEntityId(log: LogWithUser, projectNames: Map<string, string> = new Map()) {
-  try {
-    const details = JSON.parse(log.detalhes || "{}") as { projeto?: string; projeto_nome?: string; codigo?: string; nome?: string; rota?: string; status_novo?: string; identificador_interface?: string }
-    if (log.acao === "login") return "Acesso autenticado"
-    if (log.acao === "logout") return "Sessão encerrada"
-    if (log.acao === "cav4_authorization") return "Autorização CAV4 concluída"
-    if (log.acao === "consultar" && log.entidade === "relatorio_projetos") return "Relatório de Área de Rede"
-    if ((log.acao as string) === "visualizar_pagina") {
-      const routeProjectId = details.rota?.match(/^\/projetos\/([^/]+)$/)?.[1]
-      return details.projeto_nome || details.projeto || (routeProjectId ? projectNames.get(routeProjectId) : undefined) || routeLabels[details.rota ?? ""] || details.rota || "Página consultada"
-    }
-    if (log.acao === "atualizar-area-rede") return details.projeto || details.projeto_nome || details.codigo || log.projetoNome || "Área de rede atualizada"
-    if (log.acao === "alterar_status") return details.projeto || details.projeto_nome || details.codigo || "Área de rede atualizada"
-    if (log.acao === "consultar-mapa-acessos" || log.acao === "exportar-relatorio") {
-      return details.projeto_nome || details.projeto || details.nome || details.codigo || log.entidadeId || "—"
-    }
-    if (details.identificador_interface) return details.identificador_interface
-  } catch {
-    // Mantém o identificador técnico quando o detalhe não estiver em JSON.
+  const details = parseAuditDetails(log)
+  if (log.acao === "login") return "Acesso autenticado"
+  if (log.acao === "logout") return "Sessão encerrada"
+  if (log.acao === "cav4_authorization") return "Autorização CAV4 concluída"
+
+  if ((log.acao as string) === "visualizar_pagina") {
+    const route = typeof details.rota === "string" ? details.rota : ""
+    const routeProjectId = route.match(/^\/projetos\/([^/]+)$/)?.[1]
+    return firstReadableAuditValue([details.projeto_nome, details.projeto])
+      || (routeProjectId ? projectNames.get(routeProjectId) : undefined)
+      || (routeProjectId ? "Área de rede relacionada" : routeLabels[route] || route)
+      || "Página consultada"
   }
-  const technicalId = log.entidadeId || ""
-  if (projectNames.has(technicalId)) return projectNames.get(technicalId) || technicalId
-  return technicalId || "—"
+
+  const projectId = log.projetoId || log.entidadeId
+  const projectName = log.projetoNome || projectNames.get(projectId) || projectNames.get(log.entidadeId)
+  const detailValue = firstReadableAuditValue([
+    details.projeto_nome,
+    details.projeto,
+    details.codigo,
+    details.nome,
+    details.relatorio,
+    details.identificador_interface,
+  ])
+
+  if (log.acao === "atualizar-area-rede" || log.acao === "alterar_status") {
+    return detailValue || projectName || "Área de rede atualizada"
+  }
+  if (log.acao === "consultar" && log.entidade === "relatorio_projetos") {
+    return "Relatório de áreas de rede"
+  }
+  if (log.acao === "consultar-mapa-acessos" || log.acao === "exportar-relatorio") {
+    return detailValue || projectName || displayEntity(log.entidade)
+  }
+
+  if (projectName) return projectName
+  if (detailValue) return detailValue
+
+  const technicalId = log.entidadeId?.trim()
+  if (technicalId && technicalId !== "-" && technicalId !== "—") {
+    if (!isTechnicalAuditIdentifier(technicalId)) return technicalId
+    return log.entidade === "projeto" ? "Área de rede relacionada" : `${displayEntity(log.entidade)} relacionada`
+  }
+
+  if (log.acao === "consultar") return `${displayEntity(log.entidade)} consultada`
+  return displayEntity(log.entidade)
 }
 
 const exportFields: ExportField[] = [
