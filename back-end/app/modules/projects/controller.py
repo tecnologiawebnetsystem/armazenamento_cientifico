@@ -2,7 +2,8 @@ import logging
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from pydantic import UUID4
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,7 +13,7 @@ from app.core.config import settings
 from app.core.exceptions import ConflictException
 from app.db.session import get_session
 from app.modules.projects.models import Project, ProjectAccessGroup, ProjectGroup
-from app.modules.projects.repository import ProjectRepository
+from app.modules.projects.repository import ProjectRepository, ProjectViewPresenceRepository
 from app.modules.projects.schemas import (
     AccessGroupCreate,
     AccessGroupOut,
@@ -30,6 +31,8 @@ from app.modules.projects.schemas import (
     ProjectMemberPatch,
     ProjectOut,
     ProjectPatch,
+    ProjectPresenceHeartbeatRequest,
+    ProjectPresenceResponse,
 )
 from app.modules.projects.service import ProjectService
 
@@ -64,6 +67,22 @@ def serialize_project(
         armazenamentoUsadoMb=round(armazenamento_bytes / (1024 * 1024), 2),
         totalMembrosAcesso=total_membros_acesso,
     )
+
+
+def project_presence_identity(user: dict) -> tuple[str, str, str]:
+    profile = user.get("profile_data") or {}
+    actor_id = str(
+        user.get("cav4_user_id")
+        or user.get("user_login")
+        or profile.get("cav4_user_id")
+        or profile.get("user_login")
+        or user.get("user_id")
+        or user.get("id")
+        or ""
+    )
+    actor_key = str(user.get("cav4_user_id") or user.get("user_login") or profile.get("cav4_user_id") or profile.get("user_login") or actor_id)
+    actor_name = str(user.get("nome") or user.get("name") or profile.get("name") or actor_key)
+    return actor_id, actor_key, actor_name
 
 
 async def responsible_names(service: ProjectService, project: Project) -> list[str]:
@@ -249,6 +268,71 @@ async def get_project(
         details={"codigo": project.code, "nome": project.name},
     )
     return {"project": serialize_project(project)}
+
+
+async def require_project_view_access(
+    project_id: str,
+    service: ProjectService,
+    user: dict,
+) -> None:
+    project = await service.get_project(project_id)
+    if not project:
+        raise project_not_found()
+    role = str(user.get("role") or "solicitante")
+    user_id = str(user.get("user_id") or user.get("id") or "")
+    if not await service.can_view(project_id, user_id, role):
+        raise HTTPException(status_code=403, detail="Sem acesso a este projeto")
+
+
+@router.post(
+    "/{project_id}/presence/heartbeat",
+    response_model=ProjectPresenceResponse,
+)
+async def heartbeat_project_presence(
+    project_id: str,
+    payload: ProjectPresenceHeartbeatRequest,
+    request: Request,
+    service: Annotated[ProjectService, Depends(get_service)],
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> ProjectPresenceResponse:
+    await require_project_view_access(project_id, service, user)
+    request.state.audit_skip = True
+    actor_id, actor_key, actor_name = project_presence_identity(user)
+    if not actor_id:
+        raise HTTPException(status_code=401, detail="Identidade do usuário não encontrada")
+    analysts = await ProjectViewPresenceRepository(session).heartbeat(
+        project_id=project_id,
+        actor_id=actor_id,
+        actor_key=actor_key,
+        actor_name=actor_name,
+        client_id=str(payload.client_id),
+    )
+    return ProjectPresenceResponse(analysts=analysts)
+
+
+@router.delete(
+    "/{project_id}/presence/{client_id}",
+    status_code=204,
+    response_class=Response,
+)
+async def leave_project_presence(
+    project_id: str,
+    client_id: Annotated[UUID4, Path()],
+    request: Request,
+    service: Annotated[ProjectService, Depends(get_service)],
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    await require_project_view_access(project_id, service, user)
+    request.state.audit_skip = True
+    actor_id, _, _ = project_presence_identity(user)
+    await ProjectViewPresenceRepository(session).leave(
+        project_id=project_id,
+        actor_id=actor_id,
+        client_id=str(client_id),
+    )
+    return Response(status_code=204)
 
 
 @router.get(

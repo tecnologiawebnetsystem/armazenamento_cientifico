@@ -98,6 +98,24 @@ export type ServiceNowRitmPresenceResponse = {
   analysts: Array<{ key: string; name: string }>
 }
 
+export type ProjectPresenceResponse = {
+  analysts: Array<{ key: string; name: string }>
+}
+
+export function heartbeatProjectPresence(projectId: string, clientId: string) {
+  return request<ProjectPresenceResponse>(
+    `/api/projects/${encodeURIComponent(projectId)}/presence/heartbeat`,
+    { method: "POST", body: JSON.stringify({ client_id: clientId }) },
+  )
+}
+
+export function leaveProjectPresence(projectId: string, clientId: string) {
+  return request<void>(
+    `/api/projects/${encodeURIComponent(projectId)}/presence/${encodeURIComponent(clientId)}`,
+    { method: "DELETE" },
+  )
+}
+
 export function heartbeatServiceNowRitmPresence(ritmNumber: string, clientId: string) {
   return request<ServiceNowRitmPresenceResponse>(
     `/api/servicenow/ritms/${encodeURIComponent(ritmNumber)}/presence/heartbeat`,

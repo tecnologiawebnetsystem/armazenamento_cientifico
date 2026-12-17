@@ -1,6 +1,8 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
-from sqlalchemy import String, delete, exists, func, select
+from sqlalchemy import String, delete, exists, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import GLOBAL_PROJECT_VIEW_ROLES, canonical_role
@@ -14,6 +16,7 @@ from app.modules.projects.models import (
     ProjectFolderAccessSnapshot,
     ProjectGroup,
     ProjectMember,
+    ProjectViewPresence,
 )
 from app.modules.users.models import Profile, User
 
@@ -457,3 +460,97 @@ class ProjectRepository:
     ) -> None:
         await self.session.delete(association)
         await self.session.delete(principal)
+
+
+class ProjectViewPresenceRepository:
+    lease_seconds = 20
+
+    def __init__(self, session: AsyncSession):
+        self.session = session
+
+    async def heartbeat(
+        self,
+        *,
+        project_id: str,
+        actor_id: str,
+        actor_key: str,
+        actor_name: str,
+        client_id: str,
+    ) -> list[dict[str, str]]:
+        now = datetime.now(UTC)
+        expires_at = now + timedelta(seconds=self.lease_seconds)
+        await self.session.execute(
+            delete(ProjectViewPresence).where(ProjectViewPresence.expires_at <= now)
+        )
+        criteria = (
+            ProjectViewPresence.project_id == project_id,
+            ProjectViewPresence.actor_id == actor_id,
+            ProjectViewPresence.client_id == client_id,
+        )
+        updated = await self.session.execute(
+            update(ProjectViewPresence)
+            .where(*criteria)
+            .values(
+                actor_key=actor_key[:80],
+                actor_name=actor_name[:200],
+                last_seen_at=now,
+                expires_at=expires_at,
+            )
+        )
+        if not updated.rowcount:
+            self.session.add(ProjectViewPresence(
+                id=str(uuid4()),
+                project_id=project_id,
+                actor_id=actor_id[:255],
+                actor_key=actor_key[:80],
+                actor_name=actor_name[:200],
+                client_id=client_id,
+                last_seen_at=now,
+                expires_at=expires_at,
+            ))
+            try:
+                await self.session.commit()
+            except IntegrityError:
+                await self.session.rollback()
+                await self.session.execute(
+                    update(ProjectViewPresence)
+                    .where(*criteria)
+                    .values(
+                        actor_key=actor_key[:80],
+                        actor_name=actor_name[:200],
+                        last_seen_at=now,
+                        expires_at=expires_at,
+                    )
+                )
+                await self.session.commit()
+        else:
+            await self.session.commit()
+        return await self.list_other_analysts(project_id=project_id, current_actor_id=actor_id)
+
+    async def list_other_analysts(
+        self, *, project_id: str, current_actor_id: str
+    ) -> list[dict[str, str]]:
+        now = datetime.now(UTC)
+        rows = await self.session.scalars(
+            select(ProjectViewPresence)
+            .where(
+                ProjectViewPresence.project_id == project_id,
+                ProjectViewPresence.expires_at > now,
+                ProjectViewPresence.actor_id != current_actor_id,
+            )
+            .order_by(ProjectViewPresence.last_seen_at.desc())
+        )
+        analysts: dict[str, dict[str, str]] = {}
+        for row in rows:
+            analysts.setdefault(row.actor_id, {"key": row.actor_key, "name": row.actor_name})
+        return list(analysts.values())
+
+    async def leave(self, *, project_id: str, actor_id: str, client_id: str) -> None:
+        await self.session.execute(
+            delete(ProjectViewPresence).where(
+                ProjectViewPresence.project_id == project_id,
+                ProjectViewPresence.actor_id == actor_id,
+                ProjectViewPresence.client_id == client_id,
+            )
+        )
+        await self.session.commit()
