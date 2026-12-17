@@ -16,6 +16,7 @@ import { getServiceNowStatusClasses } from "@/components/servicenow/status-color
 import { NewProjectForm } from "@/components/projects/new-project-form"
 import { RitmPresence } from "@/components/servicenow/ritm-presence"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useSession } from "@/hooks/use-session"
 
@@ -220,12 +221,16 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
   const [projectDialogPosition, setProjectDialogPosition] = useState<{ left: number; top: number } | null>(null)
   const [isProjectCreationBusy, setIsProjectCreationBusy] = useState(false)
   const [isProjectFormDirty, setIsProjectFormDirty] = useState(false)
+  const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] = useState(false)
   const dialogDragStart = useRef<{ pointerX: number; pointerY: number; left: number; top: number } | null>(null)
   const projectDialogRef = useRef<HTMLDivElement>(null)
   const [filter, setFilter] = useState("")
 
   function closeProjectCreation(force = false) {
-    if (!force && isProjectFormDirty && !window.confirm("Há alterações não salvas. Deseja fechar e descartá-las?")) return
+    if (!force && isProjectFormDirty) {
+      setIsDiscardConfirmationOpen(true)
+      return
+    }
     setIsCreateProjectOpen(false)
     setIsCreateProjectMinimized(false)
     setIsProjectCreationBusy(false)
@@ -657,6 +662,28 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
           </div>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={isDiscardConfirmationOpen} onOpenChange={setIsDiscardConfirmationOpen}>
+        <AlertDialogContent className="rounded-2xl border-petrobras-green/15 shadow-[var(--sigac-shadow-hover)]">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Descartar alterações?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Há alterações não salvas neste formulário. Se fechar agora, elas serão perdidas.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Continuar editando</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setIsDiscardConfirmationOpen(false)
+                closeProjectCreation(true)
+              }}
+            >
+              Descartar alterações
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   )
 }
