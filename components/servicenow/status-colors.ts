@@ -29,15 +29,17 @@ export function getServiceNowStatusTextClass(status: string) {
     case "Closed Incomplete":
     case "Canceled":
       return "text-destructive"
+    case "Aberto":
+    case "Open":
+      return "text-status-open"
+    case "Pendente":
+    case "Pending":
+      return "text-status-pending"
     case "Em processamento":
     case "Processando":
     case "Em andamento":
     case "Work in Progress":
-      return "text-petrobras-blue"
-    case "Pendente":
-    case "Aberto":
-    case "Open":
-    case "Pending":
+      return "text-status-progress"
     case "Closed Skipped":
     case "Não encontrado":
       return "text-warning-foreground"
