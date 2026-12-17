@@ -1,7 +1,7 @@
 import { CheckCircle2Icon, CircleAlertIcon, ListChecksIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { getServiceNowStatusClasses } from "@/components/servicenow/status-colors"
+import { getServiceNowStatusTextClass } from "@/components/servicenow/status-colors"
 
 export type RitmValidationCheck = {
   label: string
@@ -23,7 +23,7 @@ export function RitmValidationChecklist({ checks }: { checks: RitmValidationChec
           </CardTitle>
           <CardDescription className="text-xs">Valide os dados principais antes de alterar qualquer acesso.</CardDescription>
         </div>
-        <Badge variant="outline" className={getServiceNowStatusClasses(isComplete ? "Concluído" : "Pendente")}>{passed} de {checks.length} itens válidos</Badge>
+        <Badge variant="outline" className={getServiceNowStatusTextClass(isComplete ? "Concluído" : "Pendente")}>{passed} de {checks.length} itens válidos</Badge>
       </CardHeader>
       <CardContent className="p-0">
         <ul className="divide-y divide-border/70" aria-live="polite">

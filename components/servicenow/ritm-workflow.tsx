@@ -2,7 +2,7 @@ import { ActivityIcon, AlertTriangleIcon, CheckCircle2Icon, CircleDashedIcon } f
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
-import { getServiceNowStatusClasses } from "@/components/servicenow/status-colors"
+import { getServiceNowStatusTextClass } from "@/components/servicenow/status-colors"
 
 export type WorkflowStep = {
   label: string
@@ -42,7 +42,7 @@ export function RitmWorkflow({ steps }: { steps: WorkflowStep[] }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold text-muted-foreground">Etapa {index + 1}</span>
-                    <Badge variant={getStatusVariant(step.status)} className={`h-5 px-1.5 text-[10px] ${getServiceNowStatusClasses(step.status)}`}>{step.status}</Badge>
+                    <Badge variant={getStatusVariant(step.status)} className={`h-5 px-1.5 text-[10px] ${getServiceNowStatusTextClass(step.status)}`}>{step.status}</Badge>
                   </div>
                   <p className="mt-1 text-sm font-semibold">{step.label}</p>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">{step.detail}</p>
