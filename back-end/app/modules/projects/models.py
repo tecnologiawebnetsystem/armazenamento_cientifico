@@ -39,6 +39,27 @@ class Project(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class ProjectViewPresence(Base):
+    __tablename__ = "project_view_presence"
+    __table_args__ = (
+        UniqueConstraint(
+            "project_id", "actor_id", "client_id",
+            name="uq_project_view_presence_project_actor_client",
+        ),
+        Index("ix_project_view_presence_project_expiry", "project_id", "expires_at"),
+        Index("ix_project_view_presence_expires_at", "expires_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    actor_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    actor_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    client_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class ProjectMember(Base):
     """Relação persistida entre um projeto e um usuário com seu papel."""
 

@@ -6,6 +6,7 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { ProjectStatusBadge } from "@/components/projects/project-status-badge"
 import { ProjectDetailTabs } from "@/components/projects/project-detail-tabs"
+import { ProjectPresence } from "@/components/projects/project-presence"
 import { PetrobrasLoading } from "@/components/petrobras-loading"
 import { useProject } from "@/hooks/use-project"
 import { useSession } from "@/hooks/use-session"
@@ -67,6 +68,7 @@ export default function ProjetoDetalhePage({
         imageSide="right"
         actions={<ProjectStatusBadge status={project.status} />}
       />
+      <ProjectPresence projectId={id} />
       <ProjectDetailTabs
         projectId={id}
         initialProject={project}

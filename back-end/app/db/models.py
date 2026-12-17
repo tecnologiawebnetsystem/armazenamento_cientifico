@@ -27,6 +27,7 @@ from app.modules.projects.models import (
     ProjectFolderAccessSnapshot,
     ProjectGroup,
     ProjectMember,
+    ProjectViewPresence,
 )
 from app.modules.servicenow.models import ServiceNowQueryLog, ServiceNowRitmPresence
 from app.modules.users.models import Profile, User
@@ -49,6 +50,7 @@ __all__ = [
     "ProjectGroup",
     "ProjectMember",
     "ProjectStatus",
+    "ProjectViewPresence",
     "ReportField",
     "ReportType",
     "ResponsibleArea",
@@ -63,6 +65,7 @@ _ORM_MODELS = (
     ActivityLog, DashboardCard, Folder, MenuItem, MenuPermission, Module, Profile, Permission,
     ProfileModule, ProfilePermission, Project, ProjectAccessGroup,
     ProjectFolderAccessMember, ProjectFolderAccessSnapshot, ProjectGroup, ProjectMember,
+    ProjectViewPresence,
     ProjectStatus, ReportField, ReportType, ResponsibleArea,
     ServiceNowRitmPresence, User, UserSession,
 )

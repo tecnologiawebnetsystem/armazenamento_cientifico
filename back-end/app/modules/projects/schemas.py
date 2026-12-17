@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import AliasChoices, BaseModel, Field
+from pydantic import UUID4, AliasChoices, BaseModel, Field
 
 ProjectStatus = Literal["ativo", "em_implantacao", "pausado", "encerrado"]
 
@@ -9,6 +9,21 @@ ProjectStatus = Literal["ativo", "em_implantacao", "pausado", "encerrado"]
 PrincipalType = Literal["group", "role"]
 AccessLevel = Literal["leitura", "escrita", "administrador"]
 ProjectMemberAccessRole = Literal["admin", "administrador", "responsavel"]
+
+
+class ProjectPresenceHeartbeatRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    client_id: UUID4
+
+
+class ProjectPresenceAnalyst(BaseModel):
+    key: str
+    name: str
+
+
+class ProjectPresenceResponse(BaseModel):
+    analysts: list[ProjectPresenceAnalyst]
 
 
 class AccessGroupCreate(BaseModel):
