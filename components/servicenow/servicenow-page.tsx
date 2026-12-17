@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { PageHeader, PageLayout } from "@/components/shared/page-layout"
+import { PageLayout } from "@/components/shared/page-layout"
 import { AccessOperationsTable } from "@/components/servicenow/access-operations-table"
 import { PendingRitmsTable } from "@/components/servicenow/pending-ritms-table"
 import { RitmAuditTimeline } from "@/components/servicenow/ritm-audit-timeline"
@@ -411,19 +411,27 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
       : "warning"
 
   return (
-    <PageLayout className="w-full min-w-0 gap-3 pb-2">
-      <PageHeader
-        eyebrow="Integração · ServiceNow"
-        title="Central de atendimento ServiceNow"
-        description="Gerencie RITMs pendentes, valide solicitações de acesso e acompanhe cada etapa do atendimento."
-        imageSide="right"
-        className="min-h-[180px] gap-2 rounded-xl px-4 py-3 sm:px-5 sm:py-3"
-      />
+    <PageLayout className="w-full min-w-0 gap-4 pb-4">
+      <header className="rounded-2xl border border-primary/20 bg-primary px-5 py-5 text-primary-foreground shadow-[var(--sigac-shadow-surface)] sm:px-7 sm:py-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex max-w-3xl flex-col gap-3">
+            <span className="inline-flex w-fit items-center gap-2 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
+              <ActivityIcon aria-hidden="true" className="size-3.5" />
+              SIGAC · INTEGRAÇÃO OPERACIONAL
+            </span>
+            <div className="flex flex-col gap-1.5">
+              <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">Central de atendimento ServiceNow</h1>
+              <p className="max-w-2xl text-sm leading-6 text-primary-foreground/85">Consulte RITMs, valide solicitações de acesso e acompanhe cada etapa até o encerramento.</p>
+            </div>
+          </div>
+          <p className="shrink-0 text-xs font-medium text-primary-foreground/75">Atendimento · Acessos · Auditoria</p>
+        </div>
+      </header>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full min-w-0 gap-3">
-        <TabsList aria-label="Seções da integração ServiceNow" className="h-11 w-full flex-wrap justify-start rounded-xl border border-petrobras-green/10 bg-muted/40 p-1 sm:w-fit">
-          <TabsTrigger value="consulta" className="h-9 gap-2 rounded-lg px-4 text-sm data-active:bg-card data-active:text-primary data-active:shadow-sm"><SearchIcon aria-hidden="true" />Atendimento</TabsTrigger>
-          <TabsTrigger value="historico" className="h-9 gap-2 rounded-lg px-4 text-sm data-active:bg-card data-active:text-primary data-active:shadow-sm"><HistoryIcon aria-hidden="true" />Histórico e auditoria</TabsTrigger>
+        <TabsList aria-label="Seções da integração ServiceNow" className="h-11 w-full flex-wrap justify-start rounded-xl border border-petrobras-green/15 bg-card/80 p-1 shadow-sm sm:w-fit">
+          <TabsTrigger value="consulta" className="h-9 gap-2 rounded-lg px-4 text-sm data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm"><SearchIcon aria-hidden="true" />Atendimento</TabsTrigger>
+          <TabsTrigger value="historico" className="h-9 gap-2 rounded-lg px-4 text-sm data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm"><HistoryIcon aria-hidden="true" />Histórico e auditoria</TabsTrigger>
         </TabsList>
 
         <TabsContent value="consulta" className="flex flex-col gap-3">
