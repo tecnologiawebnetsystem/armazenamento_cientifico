@@ -371,10 +371,10 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
   }
 
   return (
-    <Card className="overflow-hidden rounded-2xl border-petrobras-green/15 py-0 shadow-[var(--sigac-shadow-surface)]">
-      <CardHeader className="flex flex-col items-start gap-3 border-b border-petrobras-blue/10 bg-petrobras-blue/5 px-4 py-3">
+    <Card className="overflow-hidden rounded-2xl border-petrobras-fluorescent-green/10 bg-petrobras-fluorescent-green/5 py-0 shadow-[var(--sigac-shadow-surface)]">
+      <CardHeader className="flex flex-col items-start gap-3 border-b border-petrobras-fluorescent-green/10 bg-petrobras-fluorescent-green/10 px-4 py-3">
         <CardTitle className="flex shrink-0 items-center gap-2 text-sm">
-          <InboxIcon aria-hidden="true" className="size-4 text-petrobras-blue" />
+          <InboxIcon aria-hidden="true" className="size-4 text-primary" />
           Consulta de RITMs
         </CardTitle>
         {isRestoringTabs ? <span role="status" className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground"><LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin" /> Restaurando abas abertas</span> : null}

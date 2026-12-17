@@ -51,6 +51,7 @@
     --color-petrobras-blue: var(--petrobras-blue);
     --color-petrobras-teal: var(--petrobras-teal);
     --color-petrobras-orange: var(--petrobras-orange);
+    --color-petrobras-fluorescent-green: var(--petrobras-fluorescent-green);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -105,6 +106,7 @@
     --petrobras-blue: oklch(0.48 0.13 245);
     --petrobras-teal: oklch(0.56 0.11 190);
     --petrobras-orange: oklch(0.68 0.16 57);
+    --petrobras-fluorescent-green: oklch(0.82 0.28 145);
     /* Verde Petrobras alinhado ao logotipo: #007F3E, sem matiz oliva */
     --sidebar: #005c32;
     --sidebar-foreground: #ffffff;
