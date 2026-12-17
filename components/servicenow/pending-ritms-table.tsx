@@ -14,6 +14,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import type { PendingServiceNowRitm, ServiceNowGateway } from "@/lib/servicenow"
 import { getServiceNowStatusClasses } from "@/components/servicenow/status-colors"
 import { NewProjectForm } from "@/components/projects/new-project-form"
+import { RitmPresence } from "@/components/servicenow/ritm-presence"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useSession } from "@/hooks/use-session"
 
@@ -463,6 +464,10 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
           <div>
             <h3 className="text-sm font-semibold tracking-tight">Dados do formulário · {displayValue(selectedRequest.IDENTIFICADOR_PAI)}</h3>
             <p className="mt-1 text-xs text-muted-foreground">Campos e valores disponíveis nesta solicitação.</p>
+            <RitmPresence
+              key={displayValue(selectedRequest.IDENTIFICADOR_PAI).trim().toUpperCase()}
+              ritmNumber={displayValue(selectedRequest.IDENTIFICADOR_PAI).trim().toUpperCase()}
+            />
           </div>
           {canCreateProject ? <Button type="button" onClick={() => { setProjectDialogRitm(displayValue(selectedRequest?.IDENTIFICADOR_PAI)); setIsCreateProjectOpen(true) }} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
         </div>

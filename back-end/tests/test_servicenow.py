@@ -1,18 +1,124 @@
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.api.dependencies import get_current_user
 from app.core.config import Settings, settings
+from app.db.session import get_session
 from app.main import app
 from app.modules.servicenow import module as servicenow_controller
-from app.modules.servicenow.module import _query_actor_key
+from app.modules.servicenow.models import ServiceNowRitmPresence
+from app.modules.servicenow.module import _presence_identity, _query_actor_key
+from app.modules.servicenow.repository import ServiceNowPresenceRepository
 from app.modules.servicenow.service import _resolve_status, query_ritm, update_ritm_status
 
 
 def test_query_actor_prefers_cav4_key_over_technical_user_id():
     assert _query_actor_key({"cav4_user_id": "CHAVE-CAV4", "user_login": "LOGIN", "user_id": "user-uuid"}) == "CHAVE-CAV4"
     assert _query_actor_key({"user_login": "LOGIN", "user_id": "user-uuid"}) == "LOGIN"
+
+
+def test_presence_identity_comes_from_authenticated_user():
+    assert _presence_identity({
+        "cav4_user_id": "CHAVE-CAV4",
+        "nome": "Analista Teste",
+        "user_id": "user-uuid",
+    }) == ("CHAVE-CAV4", "CHAVE-CAV4", "Analista Teste")
+
+
+def test_presence_routes_use_authenticated_analyst_identity(monkeypatch):
+    calls = []
+
+    class FakePresenceRepository:
+        def __init__(self, session):
+            assert session is not None
+
+        async def heartbeat(self, **kwargs):
+            calls.append(("heartbeat", kwargs))
+            return [{"key": "ANL2", "name": "Analista Dois"}]
+
+        async def leave(self, **kwargs):
+            calls.append(("leave", kwargs))
+
+    async def provide_analyst():
+        return {
+            "cav4_user_id": "ANL1",
+            "nome": "Analista Um",
+            "role": "analista",
+            "user_id": "technical-id",
+        }
+
+    async def provide_session():
+        yield object()
+
+    monkeypatch.setattr(
+        servicenow_controller,
+        "ServiceNowPresenceRepository",
+        FakePresenceRepository,
+    )
+    app.dependency_overrides[get_current_user] = provide_analyst
+    app.dependency_overrides[get_session] = provide_session
+    client_id = "10000000-0000-4000-8000-000000000001"
+    try:
+        with TestClient(app) as client:
+            heartbeat = client.post(
+                "/api/servicenow/ritms/ritm12345/presence/heartbeat",
+                json={"client_id": client_id},
+            )
+            leave = client.delete(
+                f"/api/servicenow/ritms/RITM12345/presence/{client_id}"
+            )
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+        app.dependency_overrides.pop(get_session, None)
+
+    assert heartbeat.status_code == 200
+    assert heartbeat.json() == {"analysts": [{"key": "ANL2", "name": "Analista Dois"}]}
+    assert leave.status_code == 204
+    assert calls[0][1]["actor_id"] == "ANL1"
+    assert calls[0][1]["actor_key"] == "ANL1"
+    assert calls[0][1]["client_id"] == client_id
+    assert calls[1][1] == {
+        "ritm_number": "RITM12345",
+        "actor_id": "ANL1",
+        "client_id": client_id,
+    }
+
+
+@pytest.mark.asyncio
+async def test_presence_heartbeat_lists_other_active_analysts_and_leave_removes_them():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(ServiceNowRitmPresence.__table__.create)
+
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with session_factory() as session:
+            repository = ServiceNowPresenceRepository(session)
+            my_client = "10000000-0000-4000-8000-000000000001"
+            other_client = "20000000-0000-4000-8000-000000000002"
+            assert await repository.heartbeat(
+                ritm_number="RITM12345", actor_id="ANL1", actor_key="ANL1",
+                actor_name="Analista Um", client_id=my_client,
+            ) == []
+            await repository.heartbeat(
+                ritm_number="RITM12345", actor_id="ANL2", actor_key="ANL2",
+                actor_name="Analista Dois", client_id=other_client,
+            )
+            assert await repository.heartbeat(
+                ritm_number="RITM12345", actor_id="ANL1", actor_key="ANL1",
+                actor_name="Analista Um", client_id=my_client,
+            ) == [{"key": "ANL2", "name": "Analista Dois"}]
+            await repository.leave(
+                ritm_number="RITM12345", actor_id="ANL2", client_id=other_client,
+            )
+            assert await repository.heartbeat(
+                ritm_number="RITM12345", actor_id="ANL1", actor_key="ANL1",
+                actor_name="Analista Um", client_id=my_client,
+            ) == []
+    finally:
+        await engine.dispose()
 
 
 def test_blank_servicenow_timeout_uses_default_when_not_configured():

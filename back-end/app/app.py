@@ -104,7 +104,7 @@ def create_app() -> FastAPI:
             raise
         finally:
             duration_ms = (perf_counter() - started_at) * 1000
-            if request.url.path != "/api/audit/events" and session_factory is not None:
+            if request.url.path != "/api/audit/events" and not getattr(request.state, "audit_skip", False) and session_factory is not None:
                 try:
                     async with session_factory() as audit_session:
                         user = getattr(request.state, "audit_user", {})
