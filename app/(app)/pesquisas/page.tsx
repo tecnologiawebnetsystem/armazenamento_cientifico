@@ -338,8 +338,20 @@ export default function AccessMapPage() {
         imageSrc="/images/dashboard-team-banner.png"
       />
       <div className="print-content-shell grid gap-6">
-        <Card className="sigac-surface overflow-visible">
-          <CardHeader className="sigac-section-header px-5 py-4">
+        <Card
+          className="sigac-surface overflow-visible"
+          style={{
+            backgroundColor: "color-mix(in oklch, var(--petrobras-orange) 5%, var(--card))",
+            borderColor: "color-mix(in oklch, var(--petrobras-orange) 10%, var(--border))",
+          }}
+        >
+          <CardHeader
+            className="sigac-section-header px-5 py-4"
+            style={{
+              backgroundColor: "color-mix(in oklch, var(--petrobras-orange) 7%, var(--card))",
+              borderBottomColor: "color-mix(in oklch, var(--petrobras-orange) 10%, var(--border))",
+            }}
+          >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -614,8 +626,20 @@ function AccessMapDetails({
           )
         }
       />
-      <Card className="sigac-surface print-cover overflow-hidden">
-        <CardHeader className="sigac-section-header px-5 py-5">
+      <Card
+        className="sigac-surface print-cover overflow-hidden"
+        style={{
+          backgroundColor: "color-mix(in oklch, var(--petrobras-fluorescent-green) 5%, var(--card))",
+          borderColor: "color-mix(in oklch, var(--petrobras-fluorescent-green) 10%, var(--border))",
+        }}
+      >
+        <CardHeader
+          className="sigac-section-header px-5 py-5"
+          style={{
+            backgroundColor: "color-mix(in oklch, var(--petrobras-fluorescent-green) 10%, var(--card))",
+            borderBottomColor: "color-mix(in oklch, var(--petrobras-fluorescent-green) 10%, var(--border))",
+          }}
+        >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="text-xs font-semibold tracking-wide text-primary uppercase">
