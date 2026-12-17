@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { GripVerticalIcon, LocateFixedIcon, Maximize2Icon, MinusIcon, XIcon } from "lucide-react"
 import { NewProjectForm } from "@/components/projects/new-project-form"
+import { getRitmColorTheme } from "@/components/servicenow/ritm-color-theme"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -37,6 +38,7 @@ export function ProjectCreationWindow({
   const [isDirty, setIsDirty] = useState(false)
   const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] = useState(false)
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
+  const colorTheme = getRitmColorTheme(ritmNumber)
   const dialogRef = useRef<HTMLDivElement>(null)
   const dragStart = useRef<{ pointerX: number; pointerY: number; left: number; top: number } | null>(null)
 
@@ -130,7 +132,7 @@ export function ProjectCreationWindow({
         <DialogContent
           ref={dialogRef}
           className={isMinimized
-            ? "w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden border-petrobras-green/20 p-3 shadow-2xl sm:max-w-sm"
+            ? `w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden p-3 shadow-2xl sm:max-w-sm ${colorTheme.container}`
             : "flex max-h-[calc(100dvh-1rem)] w-[min(42rem,calc(100vw-1.5rem))] flex-col gap-3 overflow-hidden border-petrobras-green/20 p-3 shadow-2xl sm:max-w-2xl sm:p-4"}
           style={dialogStyle}
           showOverlay={false}
@@ -146,11 +148,11 @@ export function ProjectCreationWindow({
             onPointerMove={moveDialog}
             onPointerUp={stopDrag}
             onPointerCancel={stopDrag}
-            className="flex touch-none cursor-move items-center gap-2 rounded-lg border border-petrobras-green/15 bg-petrobras-green/5 px-3 py-2 text-sm font-semibold text-petrobras-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrobras-green"
+            className={`flex touch-none cursor-move items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 ${colorTheme.header}`}
           >
             <GripVerticalIcon aria-hidden="true" className="size-4 shrink-0" />
             <span className="min-w-0 flex-1 truncate">Nova Área de Rede</span>
-            <Badge variant="outline" className="shrink-0 border-petrobras-green/25 bg-background px-2 py-1 font-mono text-[11px] text-petrobras-green">RITM {ritmNumber}</Badge>
+            <Badge variant="outline" className={`shrink-0 px-2 py-1 font-mono text-[11px] ${colorTheme.badge}`}>RITM {ritmNumber}</Badge>
             {!isMinimized ? <Tooltip>
               <TooltipTrigger
                 render={
