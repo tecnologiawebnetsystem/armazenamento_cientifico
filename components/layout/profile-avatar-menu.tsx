@@ -18,11 +18,11 @@ export function ProfileAvatarMenu({ user, onLogout }: { user: User; onLogout: ()
   })
   const avatarUrl = profilePhoto?.photo || user.avatarUrl
   const profileFields = [
-    { label: "E-mail", value: user.email, icon: MailIcon },
-    { label: "Cargo", value: user.cargo, icon: BriefcaseBusinessIcon },
-    { label: "Área / departamento", value: user.area, icon: Building2Icon },
-    { label: "Perfil SIGAC", value: roleLabel(user.role), icon: ShieldCheckIcon },
-    { label: "Chave SIGAC", value: user.chaveCav4, icon: KeyRoundIcon },
+    { label: "E-mail", value: user.email, icon: MailIcon, tone: "blue" },
+    { label: "Cargo", value: user.cargo, icon: BriefcaseBusinessIcon, tone: "green" },
+    { label: "Área / departamento", value: user.area, icon: Building2Icon, tone: "blue" },
+    { label: "Perfil SIGAC", value: roleLabel(user.role), icon: ShieldCheckIcon, tone: "green" },
+    { label: "Chave SIGAC", value: user.chaveCav4, icon: KeyRoundIcon, tone: "yellow" },
   ].filter((field) => Boolean(field.value))
 
   async function handleLogout() {
@@ -43,22 +43,22 @@ export function ProfileAvatarMenu({ user, onLogout }: { user: User; onLogout: ()
         </span>
         <ChevronDownIcon className="hidden size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180 md:block" aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={10} className="w-[min(26rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border-petrobras-green/20 bg-card p-0 text-card-foreground shadow-[0_18px_45px_color-mix(in_oklch,var(--petrobras-green)_18%,transparent)]">
+      <DropdownMenuContent align="end" sideOffset={10} className="w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border-petrobras-green/20 bg-card p-0 text-card-foreground shadow-[0_18px_45px_color-mix(in_oklch,var(--petrobras-green)_18%,transparent)]">
         <div className="relative bg-petrobras-green px-5 py-4 text-white">
           <div className="absolute inset-x-0 top-0 h-1 bg-petrobras-yellow" aria-hidden="true" />
           <p className="text-base font-bold leading-tight text-balance">{user.nome || "Usuário corporativo"}</p>
           <p className="mt-1 text-xs text-white/85">Informações disponíveis no seu acesso</p>
         </div>
 
-        <section aria-label="Dados do perfil" className="grid gap-x-5 gap-y-4 px-5 py-4 sm:grid-cols-2">
-          {profileFields.map(({ label, value, icon: Icon }) => (
-            <div key={label} className="flex min-w-0 items-start gap-3">
-              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <section aria-label="Dados do perfil" className="flex flex-col gap-2.5 px-4 py-4">
+          {profileFields.map(({ label, value, icon: Icon, tone }) => (
+            <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-muted/20 px-3 py-3">
+              <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${tone === "blue" ? "bg-petrobras-blue/10 text-petrobras-blue ring-petrobras-blue/20" : tone === "yellow" ? "bg-petrobras-yellow/20 text-accent-foreground ring-petrobras-yellow/35" : "bg-petrobras-green/10 text-petrobras-green ring-petrobras-green/20"}`}>
                 <Icon className="size-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="mt-0.5 break-words text-sm font-medium leading-snug text-foreground">{value}</p>
+                <p className="text-xs font-medium text-muted-foreground">{label}</p>
+                <p className="mt-0.5 break-words text-sm font-semibold leading-snug text-foreground">{value}</p>
               </div>
             </div>
           ))}
