@@ -16,6 +16,7 @@ import { getServiceNowStatusClasses } from "@/components/servicenow/status-color
 import { NewProjectForm } from "@/components/projects/new-project-form"
 import { RitmPresence } from "@/components/servicenow/ritm-presence"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useSession } from "@/hooks/use-session"
 
 type SavedRitmTab = { id: string; ritmNumber: string }
@@ -240,17 +241,20 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
+  function getProjectDialogMaxTop() {
+    const headerHeight = projectDialogRef.current?.querySelector('[role="group"]')?.getBoundingClientRect().height ?? 56
+    return Math.max(8, window.innerHeight - headerHeight - 8)
+  }
+
   function moveProjectDialog(event: ReactPointerEvent<HTMLDivElement>) {
     if (!dialogDragStart.current) return
     const start = dialogDragStart.current
     const bounds = projectDialogRef.current?.getBoundingClientRect()
     const width = bounds?.width ?? 400
-    const height = bounds?.height ?? 120
     const maxLeft = Math.max(8, window.innerWidth - width - 8)
-    const maxTop = Math.max(8, window.innerHeight - height - 8)
     setProjectDialogPosition({
       left: Math.min(Math.max(8, start.left + event.clientX - start.pointerX), maxLeft),
-      top: Math.min(Math.max(8, start.top + event.clientY - start.pointerY), maxTop),
+      top: Math.min(Math.max(8, start.top + event.clientY - start.pointerY), getProjectDialogMaxTop()),
     })
   }
 
@@ -261,7 +265,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
     const bounds = projectDialogRef.current?.getBoundingClientRect()
     if (!bounds) return
     const maxLeft = Math.max(8, window.innerWidth - bounds.width - 8)
-    const maxTop = Math.max(8, window.innerHeight - bounds.height - 8)
+    const maxTop = getProjectDialogMaxTop()
     const step = event.shiftKey ? 48 : 20
     setProjectDialogPosition((current) => {
       const left = current?.left ?? bounds.left
@@ -289,7 +293,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
       if (!bounds) return
       setProjectDialogPosition((current) => current ? {
         left: Math.min(Math.max(8, current.left), Math.max(8, window.innerWidth - bounds.width - 8)),
-        top: Math.min(Math.max(8, current.top), Math.max(8, window.innerHeight - bounds.height - 8)),
+        top: Math.min(Math.max(8, current.top), getProjectDialogMaxTop()),
       } : null)
     }
     window.addEventListener("resize", keepProjectDialogInViewport)
@@ -614,9 +618,16 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
             <GripVerticalIcon aria-hidden="true" className="size-4 shrink-0" />
             <span className="min-w-0 flex-1 truncate">Nova Área de Rede</span>
             {projectDialogRitm ? <Badge variant="outline" className="shrink-0 border-petrobras-green/25 bg-background px-2 py-1 font-mono text-[11px] text-petrobras-green">RITM {projectDialogRitm}</Badge> : null}
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Centralizar formulário" disabled={isProjectCreationBusy} onClick={centerProjectDialog} className="shrink-0">
-              <LocateFixedIcon aria-hidden="true" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Centralizar formulário" disabled={isProjectCreationBusy} onClick={centerProjectDialog} className="shrink-0">
+                    <LocateFixedIcon aria-hidden="true" />
+                  </Button>
+                }
+              />
+              <TooltipContent>Centralizar formulário na tela</TooltipContent>
+            </Tooltip>
             <Button
               type="button"
               variant="ghost"
