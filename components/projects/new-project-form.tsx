@@ -58,6 +58,7 @@ type NewProjectFormProps = {
   onBusyChange?: (busy: boolean) => void
   onDirtyChange?: (dirty: boolean) => void
   compact?: boolean
+  idPrefix?: string
 }
 
 export function NewProjectForm({
@@ -67,8 +68,10 @@ export function NewProjectForm({
   onBusyChange,
   onDirtyChange,
   compact = false,
+  idPrefix,
 }: NewProjectFormProps) {
   const router = useRouter()
+  const fieldId = (id: string) => idPrefix ? `${idPrefix}-${id}` : id
   const { areas, isLoading: areasLoading } = useCatalogs()
   const [nome, setNome] = useState("")
   const [codigo, setCodigo] = useState("")
@@ -326,14 +329,14 @@ export function NewProjectForm({
         <Card className={compact ? "sigac-surface flex min-h-0 flex-1 flex-col overflow-hidden" : "sigac-surface overflow-hidden"}>
           <CardContent className={compact ? "min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5" : "px-5 py-6 sm:px-8 sm:py-7"}>
             <FieldGroup className={compact ? "gap-4" : "gap-5"}>
-              <section className="flex flex-col gap-3" aria-labelledby="project-identification-heading">
-                {compact ? <h3 id="project-identification-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Identificação</h3> : null}
+              <section className="flex flex-col gap-3" aria-labelledby={fieldId("project-identification-heading")}>
+                {compact ? <h3 id={fieldId("project-identification-heading")} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Identificação</h3> : null}
                 <Field>
-                  <FieldLabel htmlFor="nome">Área de Rede</FieldLabel>
-                  <Input id="nome" value={nome} onChange={(e) => { setNome(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: Caracterização de Reservatórios" />
+                  <FieldLabel htmlFor={fieldId("nome")}>Área de Rede</FieldLabel>
+                  <Input id={fieldId("nome")} value={nome} onChange={(e) => { setNome(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: Caracterização de Reservatórios" />
                 </Field>
                 <Field className="rounded-xl border border-petrobras-green/35 bg-gradient-to-br from-petrobras-green/10 to-petrobras-yellow/10 p-3 shadow-sm shadow-petrobras-green/10 sm:p-4">
-                  <FieldLabel htmlFor="area" className="font-semibold text-petrobras-green">Área (gerência) responsável</FieldLabel>
+                  <FieldLabel htmlFor={fieldId("area")} className="font-semibold text-petrobras-green">Área (gerência) responsável</FieldLabel>
                   <Select
                     value={areaResponsavel}
                     onValueChange={(value) => {
@@ -343,7 +346,7 @@ export function NewProjectForm({
                       setHasUnsavedChanges(true)
                     }}
                   >
-                    <SelectTrigger id="area" disabled={areasLoading}>
+                    <SelectTrigger id={fieldId("area")} disabled={areasLoading}>
                       <SelectValue placeholder={areasLoading ? "Carregando áreas..." : "Selecione a área primeiro"} />
                     </SelectTrigger>
                     <SelectContent>
@@ -356,32 +359,32 @@ export function NewProjectForm({
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="codigo">Código ou identificador único</FieldLabel>
-                    <Input id="codigo" value={codigo} readOnly placeholder="Selecione uma área" />
+                    <FieldLabel htmlFor={fieldId("codigo")}>Código ou identificador único</FieldLabel>
+                    <Input id={fieldId("codigo")} value={codigo} readOnly placeholder="Selecione uma área" />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="criadoEm">Data de criação</FieldLabel>
-                    <Input id="criadoEm" type="date" value={criadoEm} onChange={(e) => { setCriadoEm(e.target.value); setHasUnsavedChanges(true) }} />
+                    <FieldLabel htmlFor={fieldId("criadoEm")}>Data de criação</FieldLabel>
+                    <Input id={fieldId("criadoEm")} type="date" value={criadoEm} onChange={(e) => { setCriadoEm(e.target.value); setHasUnsavedChanges(true) }} />
                   </Field>
                 </div>
               </section>
-              <section className="flex flex-col gap-3 border-t border-border/60 pt-4" aria-labelledby="project-governance-heading">
-                {compact ? <h3 id="project-governance-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Governança e acesso</h3> : null}
-                <ResponsibleUserAutocomplete value={gestorProjeto} onChange={(value) => { setGestorProjeto(value); setHasUnsavedChanges(true) }} />
+              <section className="flex flex-col gap-3 border-t border-border/60 pt-4" aria-labelledby={fieldId("project-governance-heading")}>
+                {compact ? <h3 id={fieldId("project-governance-heading")} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Governança e acesso</h3> : null}
+                <ResponsibleUserAutocomplete value={gestorProjeto} onChange={(value) => { setGestorProjeto(value); setHasUnsavedChanges(true) }} idPrefix={idPrefix} />
                 <Field>
-                  <FieldLabel htmlFor="snow">Número da tarefa do Snow</FieldLabel>
-                  <Input id="snow" value={numeroTarefaSnow} onChange={(e) => { setNumeroTarefaSnow(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: TASK0041827" />
+                  <FieldLabel htmlFor={fieldId("snow")}>Número da tarefa do Snow</FieldLabel>
+                  <Input id={fieldId("snow")} value={numeroTarefaSnow} onChange={(e) => { setNumeroTarefaSnow(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: TASK0041827" />
                 </Field>
               </section>
-              <section className="flex flex-col gap-3 border-t border-border/60 pt-4" aria-labelledby="project-storage-heading">
-                {compact ? <h3 id="project-storage-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Armazenamento</h3> : null}
+              <section className="flex flex-col gap-3 border-t border-border/60 pt-4" aria-labelledby={fieldId("project-storage-heading")}>
+                {compact ? <h3 id={fieldId("project-storage-heading")} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Armazenamento</h3> : null}
                 <Field>
-                  <FieldLabel htmlFor="pasta">Nome da pasta mãe do projeto</FieldLabel>
-                  <Input id="pasta" value={pastaMae} onChange={(e) => { setPastaMae(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: presal-caracterizacao" />
+                  <FieldLabel htmlFor={fieldId("pasta")}>Nome da pasta mãe do projeto</FieldLabel>
+                  <Input id={fieldId("pasta")} value={pastaMae} onChange={(e) => { setPastaMae(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: presal-caracterizacao" />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="descricao">Descrição</FieldLabel>
-                  <Textarea id="descricao" value={descricao} onChange={(e) => { setDescricao(e.target.value); setHasUnsavedChanges(true) }} placeholder="Descreva o objetivo e o escopo da área de rede." rows={compact ? 2 : 4} />
+                  <FieldLabel htmlFor={fieldId("descricao")}>Descrição</FieldLabel>
+                  <Textarea id={fieldId("descricao")} value={descricao} onChange={(e) => { setDescricao(e.target.value); setHasUnsavedChanges(true) }} placeholder="Descreva o objetivo e o escopo da área de rede." rows={compact ? 2 : 4} />
                 </Field>
               </section>
             </FieldGroup>
