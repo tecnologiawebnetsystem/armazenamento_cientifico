@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import useSWR from "swr"
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, FolderPlusIcon, GripVerticalIcon, InboxIcon, LoaderCircleIcon, LocateFixedIcon, Maximize2Icon, MinusIcon, SearchIcon, XIcon } from "lucide-react"
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, FolderPlusIcon, InboxIcon, LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,16 +13,14 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { PendingServiceNowRitm, ServiceNowGateway } from "@/lib/servicenow"
 import { getServiceNowStatusClasses, getServiceNowStatusTextClass } from "@/components/servicenow/status-colors"
-import { NewProjectForm } from "@/components/projects/new-project-form"
 import { RitmPresence } from "@/components/servicenow/ritm-presence"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { ProjectCreationWindow } from "@/components/servicenow/project-creation-window"
 import { useSession } from "@/hooks/use-session"
 
 type SavedRitmTab = { id: string; ritmNumber: string }
 type SavedRitmTabState = { tabs: SavedRitmTab[]; activeId: string }
 type RequestTab = { id: string; request: PendingServiceNowRitm }
+type ProjectCreationWindowState = { ritmNumber: string; minimized: boolean }
 
 const ritmTabsStorageKey = "sigac:servicenow:open-ritm-tabs:v1"
 
@@ -215,95 +213,31 @@ function PendingRitmsSkeletonTable() {
 export function PendingRitmsTable({ requests, manualRequests = null, page, hasNext, onPageChange, statusFilter, onStatusChange, onSelectRequest, isRefreshing, error, gateway }: PendingRitmsTableProps) {
   const { user } = useSession()
   const canCreateProject = Boolean(user?.permissions?.includes("projeto.criar"))
-  const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false)
-  const [isCreateProjectMinimized, setIsCreateProjectMinimized] = useState(false)
-  const [projectDialogRitm, setProjectDialogRitm] = useState("")
-  const [projectDialogPosition, setProjectDialogPosition] = useState<{ left: number; top: number } | null>(null)
-  const [isProjectCreationBusy, setIsProjectCreationBusy] = useState(false)
-  const [isProjectFormDirty, setIsProjectFormDirty] = useState(false)
-  const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] = useState(false)
-  const dialogDragStart = useRef<{ pointerX: number; pointerY: number; left: number; top: number } | null>(null)
-  const projectDialogRef = useRef<HTMLDivElement>(null)
+  const [projectCreationWindows, setProjectCreationWindows] = useState<ProjectCreationWindowState[]>([])
   const [filter, setFilter] = useState("")
 
-  function closeProjectCreation(force = false) {
-    if (!force && isProjectFormDirty) {
-      setIsDiscardConfirmationOpen(true)
-      return
-    }
-    setIsCreateProjectOpen(false)
-    setIsCreateProjectMinimized(false)
-    setIsProjectCreationBusy(false)
-    setIsProjectFormDirty(false)
-  }
-
-  function startProjectDialogDrag(event: ReactPointerEvent<HTMLDivElement>) {
-    if ((event.target as HTMLElement).closest("button")) return
-    const popup = projectDialogRef.current
-    if (!popup) return
-    const bounds = popup.getBoundingClientRect()
-    dialogDragStart.current = { pointerX: event.clientX, pointerY: event.clientY, left: bounds.left, top: bounds.top }
-    event.currentTarget.setPointerCapture(event.pointerId)
-  }
-
-  function getProjectDialogMaxTop() {
-    const headerHeight = projectDialogRef.current?.querySelector('[role="group"]')?.getBoundingClientRect().height ?? 56
-    return Math.max(8, window.innerHeight - headerHeight - 8)
-  }
-
-  function moveProjectDialog(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!dialogDragStart.current) return
-    const start = dialogDragStart.current
-    const bounds = projectDialogRef.current?.getBoundingClientRect()
-    const width = bounds?.width ?? 400
-    const maxLeft = Math.max(8, window.innerWidth - width - 8)
-    setProjectDialogPosition({
-      left: Math.min(Math.max(8, start.left + event.clientX - start.pointerX), maxLeft),
-      top: Math.min(Math.max(8, start.top + event.clientY - start.pointerY), getProjectDialogMaxTop()),
+  function openProjectCreation(ritmNumber: string) {
+    const normalizedRitmNumber = ritmNumber.trim().toUpperCase()
+    if (!normalizedRitmNumber || normalizedRitmNumber === "—") return
+    setProjectCreationWindows((current) => {
+      const existingWindow = current.find((item) => item.ritmNumber === normalizedRitmNumber)
+      if (!existingWindow) return [...current, { ritmNumber: normalizedRitmNumber, minimized: false }]
+      return [
+        ...current.filter((item) => item.ritmNumber !== normalizedRitmNumber),
+        { ...existingWindow, minimized: false },
+      ]
     })
   }
 
-  function moveProjectDialogWithKeyboard(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.target !== event.currentTarget || !event.altKey) return
-    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return
-    event.preventDefault()
-    const bounds = projectDialogRef.current?.getBoundingClientRect()
-    if (!bounds) return
-    const maxLeft = Math.max(8, window.innerWidth - bounds.width - 8)
-    const maxTop = getProjectDialogMaxTop()
-    const step = event.shiftKey ? 48 : 20
-    setProjectDialogPosition((current) => {
-      const left = current?.left ?? bounds.left
-      const top = current?.top ?? bounds.top
-      return {
-        left: Math.min(Math.max(8, left + (event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0)), maxLeft),
-        top: Math.min(Math.max(8, top + (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0)), maxTop),
-      }
-    })
+  function updateProjectCreationWindow(ritmNumber: string, minimized: boolean) {
+    setProjectCreationWindows((current) => current.map((item) =>
+      item.ritmNumber === ritmNumber ? { ...item, minimized } : item,
+    ))
   }
 
-  function centerProjectDialog() {
-    setProjectDialogPosition(null)
+  function closeProjectCreation(ritmNumber: string) {
+    setProjectCreationWindows((current) => current.filter((item) => item.ritmNumber !== ritmNumber))
   }
-
-  function stopProjectDialogDrag(event: ReactPointerEvent<HTMLDivElement>) {
-    dialogDragStart.current = null
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
-  }
-
-  useEffect(() => {
-    if (!projectDialogPosition) return
-    function keepProjectDialogInViewport() {
-      const bounds = projectDialogRef.current?.getBoundingClientRect()
-      if (!bounds) return
-      setProjectDialogPosition((current) => current ? {
-        left: Math.min(Math.max(8, current.left), Math.max(8, window.innerWidth - bounds.width - 8)),
-        top: Math.min(Math.max(8, current.top), getProjectDialogMaxTop()),
-      } : null)
-    }
-    window.addEventListener("resize", keepProjectDialogInViewport)
-    return () => window.removeEventListener("resize", keepProjectDialogInViewport)
-  }, [projectDialogPosition])
 
   const [requestTabsOverride, setRequestTabsOverride] = useState<RequestTab[] | null>(null)
   const [activeRequestTabOverride, setActiveRequestTabOverride] = useState<string | null>(null)
@@ -478,7 +412,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
               ritmNumber={displayValue(selectedRequest.IDENTIFICADOR_PAI).trim().toUpperCase()}
             />
           </div>
-          {canCreateProject ? <Button type="button" onClick={() => { setProjectDialogRitm(displayValue(selectedRequest?.IDENTIFICADOR_PAI)); setIsCreateProjectOpen(true) }} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
+          {canCreateProject ? <Button type="button" onClick={() => openProjectCreation(displayValue(selectedRequest?.IDENTIFICADOR_PAI))} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
         </div>
         {selectedFormFields.length > 0 ? <div className="overflow-hidden rounded-xl border border-petrobras-green/15 bg-background shadow-sm">
           <Table className="table-fixed text-xs [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal [&_td]:text-xs">
@@ -583,107 +517,20 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
         </div>
 
       </CardContent>
-      <Dialog
-        open={isCreateProjectOpen}
-        onOpenChange={(open) => {
-          if (!open && isProjectCreationBusy) return
-          if (!open) {
-            closeProjectCreation()
-            return
-          }
-          setIsCreateProjectOpen(true)
-          setIsCreateProjectMinimized(false)
-          setProjectDialogRitm(displayValue(selectedRequest?.IDENTIFICADOR_PAI))
-          setProjectDialogPosition(null)
-        }}
-        modal={false}
-        disablePointerDismissal
-      >
-        <DialogContent
-          ref={projectDialogRef}
-          className={isCreateProjectMinimized
-            ? "w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden border-petrobras-green/20 p-3 shadow-2xl sm:max-w-sm"
-            : "flex max-h-[calc(100dvh-1rem)] w-[min(42rem,calc(100vw-1.5rem))] flex-col gap-3 overflow-hidden border-petrobras-green/20 p-3 shadow-2xl sm:max-w-2xl sm:p-4"}
-          style={projectDialogPosition ? { left: projectDialogPosition.left, top: projectDialogPosition.top, transform: "none", translate: "0 0" } : undefined}
-          showOverlay={false}
-          showCloseButton={false}
-        >
-          <div
-            role="group"
-            aria-label={`Controles do formulário de nova área de rede${projectDialogRitm ? ` para o RITM ${projectDialogRitm}` : ""}. Use Alt e as setas para mover; Shift aumenta o deslocamento.`}
-            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
-            tabIndex={0}
-            onKeyDown={moveProjectDialogWithKeyboard}
-            onPointerDown={startProjectDialogDrag}
-            onPointerMove={moveProjectDialog}
-            onPointerUp={stopProjectDialogDrag}
-            onPointerCancel={stopProjectDialogDrag}
-            className="flex touch-none cursor-move items-center gap-2 rounded-lg border border-petrobras-green/15 bg-petrobras-green/5 px-3 py-2 text-sm font-semibold text-petrobras-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrobras-green"
-          >
-            <GripVerticalIcon aria-hidden="true" className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">Nova Área de Rede</span>
-            {projectDialogRitm ? <Badge variant="outline" className="shrink-0 border-petrobras-green/25 bg-background px-2 py-1 font-mono text-[11px] text-petrobras-green">RITM {projectDialogRitm}</Badge> : null}
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Centralizar formulário" disabled={isProjectCreationBusy} onClick={centerProjectDialog} className="shrink-0">
-                    <LocateFixedIcon aria-hidden="true" />
-                  </Button>
-                }
-              />
-              <TooltipContent>Centralizar formulário na tela</TooltipContent>
-            </Tooltip>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={isCreateProjectMinimized ? "Expandir formulário" : "Recolher formulário"}
-              disabled={isProjectCreationBusy}
-              onClick={() => setIsCreateProjectMinimized((minimized) => !minimized)}
-              className="shrink-0"
-            >
-              {isCreateProjectMinimized ? <Maximize2Icon aria-hidden="true" /> : <MinusIcon aria-hidden="true" />}
-            </Button>
-            {!isProjectCreationBusy ? <Button type="button" variant="ghost" size="icon-sm" aria-label="Fechar formulário" onClick={() => closeProjectCreation()} className="shrink-0"><XIcon aria-hidden="true" /></Button> : null}
-          </div>
-          <DialogHeader className="sr-only">
-            <DialogTitle>Nova Área de Rede{projectDialogRitm ? ` — RITM ${projectDialogRitm}` : ""}</DialogTitle>
-            <DialogDescription>Cadastre uma nova área de rede vinculada ao RITM selecionado.</DialogDescription>
-          </DialogHeader>
-          <div className="flex min-h-0 flex-1 flex-col" hidden={isCreateProjectMinimized}>
-            {user ? <NewProjectForm
-              currentUser={user}
-              compact
-              onCancel={() => closeProjectCreation()}
-              onCreated={() => closeProjectCreation(true)}
-              onBusyChange={setIsProjectCreationBusy}
-              onDirtyChange={setIsProjectFormDirty}
-            /> : null}
-          </div>
-        </DialogContent>
-      </Dialog>
-      <AlertDialog open={isDiscardConfirmationOpen} onOpenChange={setIsDiscardConfirmationOpen}>
-        <AlertDialogContent className="rounded-2xl border-petrobras-green/15 shadow-[var(--sigac-shadow-hover)]">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Descartar alterações?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Há alterações não salvas neste formulário. Se fechar agora, elas serão perdidas.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Continuar editando</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                setIsDiscardConfirmationOpen(false)
-                closeProjectCreation(true)
-              }}
-            >
-              Descartar alterações
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {user ? projectCreationWindows.map((projectWindow, index) => (
+        <ProjectCreationWindow
+          key={projectWindow.ritmNumber}
+          ritmNumber={projectWindow.ritmNumber}
+          idPrefix={`project-${projectWindow.ritmNumber.toLowerCase()}`}
+          currentUser={user}
+          windowIndex={index}
+          minimizedIndex={projectWindow.minimized ? projectCreationWindows.filter((item) => item.minimized).findIndex((item) => item.ritmNumber === projectWindow.ritmNumber) : -1}
+          isMinimized={projectWindow.minimized}
+          onMinimize={() => updateProjectCreationWindow(projectWindow.ritmNumber, true)}
+          onRestore={() => updateProjectCreationWindow(projectWindow.ritmNumber, false)}
+          onClose={() => closeProjectCreation(projectWindow.ritmNumber)}
+        />
+      )) : null}
     </Card>
   )
 }

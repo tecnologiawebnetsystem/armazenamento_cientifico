@@ -8,9 +8,11 @@ import { searchResponsibleCandidates } from "@/lib/api-client"
 export function ResponsibleUserAutocomplete({
   value,
   onChange,
+  idPrefix,
 }: {
   value: string
   onChange: (value: string) => void
+  idPrefix?: string
 }) {
   const query = value.trim()
   const { data } = useSWR(
@@ -18,13 +20,14 @@ export function ResponsibleUserAutocomplete({
     () => searchResponsibleCandidates(query),
     { keepPreviousData: true }
   )
-  const suggestionsId = "responsible-user-suggestions"
+  const fieldId = (id: string) => idPrefix ? `${idPrefix}-${id}` : id
+  const suggestionsId = fieldId("responsible-user-suggestions")
 
   return (
     <Field>
-      <FieldLabel htmlFor="gestor">Responsável pela área de rede</FieldLabel>
+      <FieldLabel htmlFor={fieldId("gestor")}>Responsável pela área de rede</FieldLabel>
       <Input
-        id="gestor"
+        id={fieldId("gestor")}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder="Informe a chave do responsável"
