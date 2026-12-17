@@ -27,6 +27,7 @@ export function getServiceNowStatusTextClass(status: string) {
     case "Falha":
     case "Falha de integração":
     case "Closed Incomplete":
+    case "Canceled":
       return "text-destructive"
     case "Em processamento":
     case "Processando":
@@ -37,6 +38,7 @@ export function getServiceNowStatusTextClass(status: string) {
     case "Aberto":
     case "Open":
     case "Pending":
+    case "Closed Skipped":
     case "Não encontrado":
       return "text-warning-foreground"
     default:
