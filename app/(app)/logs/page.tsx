@@ -353,8 +353,8 @@ export default function LogsPage() {
       </Button>
     </section>
 
-    <Card className="overflow-hidden rounded-xl border-border/70 py-0 shadow-sm">
-      <CardHeader className="gap-4 border-b border-primary/10 bg-gradient-to-r from-primary/[0.045] via-background to-accent/[0.04] px-4 py-4 sm:px-5">
+    <Card className="overflow-hidden rounded-xl border-petrobras-fluorescent-green/10 bg-petrobras-fluorescent-green/5 py-0 shadow-sm">
+      <CardHeader className="gap-4 border-b border-petrobras-fluorescent-green/10 bg-petrobras-fluorescent-green/10 px-4 py-4 sm:px-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="flex items-center gap-2 text-base"><span className="size-2 rounded-full bg-primary" />Registros de auditoria</CardTitle>
