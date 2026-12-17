@@ -1,4 +1,4 @@
-import Image from "next/image"
+import { PageHeader } from "@/components/shared/page-layout"
 import Link from "next/link"
 import { ActivityIcon, ArrowRightIcon, FolderKanbanIcon, MapIcon, PlusIcon, ShieldAlertIcon, UsersIcon } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -97,28 +97,18 @@ export function ExecutiveDashboard({ role, canCreateProject, projects, totalMemb
 
   return (
     <div className="sw-motion flex flex-col gap-8">
-      <header className="relative isolate flex min-h-[250px] flex-col justify-between gap-8 overflow-hidden rounded-3xl bg-petrobras-green p-6 text-primary-foreground shadow-lg sm:min-h-[280px] sm:flex-row sm:items-center sm:p-8 lg:p-10">
-        <Image src="/images/dashboard-team-banner.png" alt="" fill priority sizes="(min-width: 1024px) 80vw, 100vw" className="pointer-events-none absolute inset-0 -z-20 object-cover object-center opacity-70" />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-petrobras-green via-petrobras-green/90 to-petrobras-blue/35" />
-        <div className="relative z-10 flex max-w-2xl flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full bg-petrobras-yellow px-3 py-1.5 text-[10px] font-bold tracking-[0.16em] text-accent-foreground uppercase"><span className="size-1.5 rounded-full bg-petrobras-green" />SIGAC</span>
-            <span className="text-xs font-semibold tracking-wide text-primary-foreground/85">{view.focus}</span>
-          </div>
-          <div className="flex flex-col gap-2">
-            <h1 className="font-heading text-3xl font-semibold tracking-tight text-balance text-primary-foreground sm:text-4xl lg:text-[2.75rem]">{view.label}</h1>
-            <p className="max-w-xl text-sm leading-6 text-primary-foreground/90 sm:text-base">{view.description}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Link href="/projetos" className="sigac-focus-ring inline-flex min-h-10 items-center gap-2 rounded-lg bg-petrobras-yellow px-4 py-2 text-sm font-semibold text-accent-foreground transition-colors hover:bg-petrobras-yellow/90"><FolderKanbanIcon className="size-4" />Consultar áreas de rede</Link>
-            {canCreateProject ? <Link href="/projetos/novo" className="sigac-focus-ring inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary-foreground/35 bg-primary-foreground/10 px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-foreground/20"><PlusIcon className="size-4" />Criar área</Link> : null}
-          </div>
-        </div>
-        <div aria-hidden="true" className="relative z-10 hidden shrink-0 rounded-2xl border border-primary-foreground/20 bg-primary-foreground/10 p-4 backdrop-blur-sm sm:flex sm:flex-col sm:gap-2">
-          <span className="text-[10px] font-semibold tracking-[0.16em] text-primary-foreground/75 uppercase">Painel de controle</span>
-          <span className="flex items-center gap-2 text-sm font-semibold text-primary-foreground"><span className="size-2 rounded-full bg-petrobras-yellow" />Operação em foco</span>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow={view.focus}
+        title={view.label}
+        description={view.description}
+        imageSide="right"
+      />
+
+      <section aria-label="Ações rápidas" className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card/70 p-3">
+        <span className="mr-1 text-xs font-semibold text-muted-foreground">Comece por aqui</span>
+        <Link href="/projetos" className="sigac-focus-ring inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/5"><FolderKanbanIcon className="size-4 text-primary" />Consultar área de rede</Link>
+        {canCreateProject ? <Link href="/projetos/novo" className="sigac-focus-ring inline-flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/8 px-3 py-2 text-xs font-medium text-primary transition-colors hover:bg-primary/15"><PlusIcon className="size-4" />Criar área de rede</Link> : null}
+      </section>
 
       <section aria-label="Indicadores essenciais" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {indicators.map((item) => {
