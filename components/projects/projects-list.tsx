@@ -48,22 +48,28 @@ function StatCard({
   label,
   value,
   accent,
-}: {
+  tone = "green",
+  }: {
   icon: typeof LayersIcon
   label: string
   value: string | number
   accent?: string
-}) {
+  tone?: "green" | "yellow"
+  }) {
+  const surfaceTone = tone === "yellow"
+  ? "border-t-petrobras-yellow bg-petrobras-yellow/5 hover:ring-petrobras-yellow/35"
+  : "border-t-petrobras-green bg-petrobras-green/5 hover:ring-petrobras-green/40"
+
   return (
-    <div className="sigac-surface flex items-center gap-3 rounded-xl p-4 transition-all hover:-translate-y-0.5 hover:shadow-[var(--sigac-shadow-hover)]">
-      <div className={`flex size-10 items-center justify-center rounded-lg ${accent ?? "bg-primary/10 text-primary"}`}>
-        <Icon className="size-5" />
-      </div>
-      <div className="flex flex-col">
-        <span className="text-2xl font-semibold leading-none tabular-nums">{value}</span>
-        <span className="text-xs text-muted-foreground">{label}</span>
-      </div>
-    </div>
+  <div className={`sigac-surface flex items-center gap-3 rounded-xl border border-border/70 border-t-4 p-4 shadow-sm ring-1 ring-border/40 transition-all duration-200 hover:-translate-y-1 hover:shadow-md ${surfaceTone}`}>
+  <div className={`flex size-12 items-center justify-center rounded-xl ring-1 ring-inset ring-border/15 ${accent ?? "bg-petrobras-green/10 text-petrobras-green"}`}>
+  <Icon className="size-5" />
+  </div>
+  <div className="flex flex-col gap-1">
+  <span className="text-3xl font-bold leading-none tabular-nums">{value}</span>
+  <span className="text-sm text-muted-foreground">{label}</span>
+  </div>
+  </div>
   )
 }
 
@@ -213,24 +219,27 @@ export function ProjectsList({ canCreate }: { canCreate: boolean }) {
         imageSide="right"
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Resumo dos áreas de rede">
-        <StatCard icon={LayersIcon} label="Áreas de Rede" value={stats.total} />
+        <StatCard icon={LayersIcon} label="Áreas de Rede" value={stats.total} tone="green" />
         <StatCard
           icon={CircleCheckIcon}
           label="Ativos"
           value={stats.ativos}
-          accent="bg-success/10 text-success"
+          accent="bg-petrobras-green/15 text-petrobras-green"
+          tone="green"
         />
         <StatCard
           icon={PauseCircleIcon}
           label="Pausados"
           value={stats.pausados}
-          accent="bg-warning/10 text-warning"
+          accent="bg-petrobras-yellow/20 text-accent-foreground"
+          tone="yellow"
         />
         <StatCard
           icon={DatabaseIcon}
           label="Armazenamento"
           value={formatStorage(stats.armazenamento)}
-          accent="bg-accent/15 text-accent-foreground"
+          accent="bg-petrobras-yellow/20 text-accent-foreground"
+          tone="yellow"
         />
       </div>
 
