@@ -588,7 +588,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
           className={isCreateProjectMinimized
             ? "w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden border-petrobras-green/20 p-3 shadow-2xl sm:max-w-sm"
             : "flex max-h-[calc(100dvh-1rem)] w-[min(42rem,calc(100vw-1.5rem))] flex-col gap-3 overflow-hidden border-petrobras-green/20 p-3 shadow-2xl sm:max-w-2xl sm:p-4"}
-          style={projectDialogPosition ? { left: projectDialogPosition.left, top: projectDialogPosition.top, transform: "none" } : undefined}
+          style={projectDialogPosition ? { left: projectDialogPosition.left, top: projectDialogPosition.top, transform: "none", translate: "0 0" } : undefined}
           showOverlay={false}
           showCloseButton={false}
         >
