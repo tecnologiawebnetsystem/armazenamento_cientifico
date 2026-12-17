@@ -45,20 +45,20 @@ export function ProfileAvatarMenu({ user, onLogout }: { user: User; onLogout: ()
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={10} className="w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border-petrobras-green/20 bg-card p-0 text-card-foreground shadow-[0_18px_45px_color-mix(in_oklch,var(--petrobras-green)_18%,transparent)]">
         <div className="relative bg-petrobras-green px-5 py-4 text-white">
-          <div className="absolute inset-x-0 top-0 h-1 bg-petrobras-yellow" aria-hidden="true" />
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-petrobras-green via-petrobras-yellow to-petrobras-blue" aria-hidden="true" />
           <p className="text-base font-bold leading-tight text-balance">{user.nome || "Usuário corporativo"}</p>
           <p className="mt-1 text-xs text-white/85">Informações disponíveis no seu acesso</p>
         </div>
 
         <section aria-label="Dados do perfil" className="flex flex-col gap-2.5 px-4 py-4">
           {profileFields.map(({ label, value, icon: Icon, tone }) => (
-            <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-muted/20 px-3 py-3">
-              <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${tone === "blue" ? "bg-petrobras-blue/10 text-petrobras-blue ring-petrobras-blue/20" : tone === "yellow" ? "bg-petrobras-yellow/20 text-accent-foreground ring-petrobras-yellow/35" : "bg-petrobras-green/10 text-petrobras-green ring-petrobras-green/20"}`}>
+            <div key={label} className={`flex min-w-0 items-center gap-3 rounded-xl border px-3 py-3 ${tone === "blue" ? "border-petrobras-blue/20 bg-petrobras-blue/5" : tone === "yellow" ? "border-petrobras-yellow/45 bg-petrobras-yellow/15" : "border-petrobras-green/20 bg-petrobras-green/5"}`}>
+              <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${tone === "blue" ? "bg-petrobras-blue/10 text-petrobras-blue ring-petrobras-blue/20" : tone === "yellow" ? "bg-petrobras-yellow/25 text-foreground ring-petrobras-yellow/45" : "bg-petrobras-green/10 text-petrobras-green ring-petrobras-green/20"}`}>
                 <Icon className="size-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground">{label}</p>
-                <p className="mt-0.5 break-words text-sm font-semibold leading-snug text-foreground">{value}</p>
+                <p className={`mt-0.5 break-words font-semibold leading-snug text-foreground ${label === "E-mail" ? "text-xs" : "text-sm"}`}>{value}</p>
               </div>
             </div>
           ))}
