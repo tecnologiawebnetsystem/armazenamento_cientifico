@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import useSWR from "swr"
-import { ActivityIcon, ArrowRightIcon, CheckCircle2Icon, Clock3Icon, FolderKeyIcon, HistoryIcon, SearchIcon, ShieldCheckIcon, XIcon, TriangleAlertIcon, UsersRoundIcon } from "lucide-react"
+import { ActivityIcon, ArrowRightIcon, CheckCircle2Icon, ChevronLeftIcon, ChevronRightIcon, Clock3Icon, FolderKeyIcon, HistoryIcon, SearchIcon, ShieldCheckIcon, XIcon, TriangleAlertIcon, UsersRoundIcon } from "lucide-react"
 import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -34,6 +34,7 @@ const historyExportFields: ExportField[] = [
   { key: "actor", label: "Usuário (chave)" },
   { key: "action", label: "Ação" },
 ]
+const HISTORY_PAGE_SIZE = 10
 
 function escapeHistoryCsv(value: string) {
   const safeValue = /^[=+@\t\r-]/.test(value) ? `'${value}` : value
@@ -62,6 +63,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
   const [historyLoaded, setHistoryLoaded] = useState(false)
   const [historyError, setHistoryError] = useState("")
   const [historyRitmFilter, setHistoryRitmFilter] = useState("")
+  const [historyPage, setHistoryPage] = useState(1)
   const [exportOpen, setExportOpen] = useState(false)
   const [operationRuns, setOperationRuns] = useState<Record<string, ServiceNowOperationRun>>({})
   const [auditEvents, setAuditEvents] = useState<ServiceNowAuditEntry[]>([])
@@ -131,6 +133,11 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
       .filter((entry) => entry.ritmNumber.toLocaleLowerCase("pt-BR").includes(normalizedFilter))
       .toSorted((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp))
   }, [historyRitmFilter, persistedAuditEvents, queryLogs])
+
+  const historyPageCount = Math.max(1, Math.ceil(filteredHistoryRows.length / HISTORY_PAGE_SIZE))
+  const currentHistoryPage = Math.min(historyPage, historyPageCount)
+  const historyPageStart = (currentHistoryPage - 1) * HISTORY_PAGE_SIZE
+  const visibleHistoryRows = filteredHistoryRows.slice(historyPageStart, historyPageStart + HISTORY_PAGE_SIZE)
 
   function exportHistory(fields: string[], formats: ExportFormat[]) {
     const labels = Object.fromEntries(historyExportFields.map((field) => [field.key, field.label]))
@@ -301,6 +308,7 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
       ])
       setQueryLogs(logs)
       setPersistedAuditEvents(events)
+      setHistoryPage(1)
       setHistoryLoaded(true)
     } catch {
       setHistoryError("Não foi possível carregar o histórico. Tente novamente.")
@@ -505,11 +513,12 @@ export function ServiceNowPage({ gateway = serviceNowGateway }: { gateway?: Serv
           <Card className="overflow-hidden rounded-2xl border-petrobras-teal/15 bg-petrobras-teal/8 py-0 shadow-[var(--sigac-shadow-surface)]">
             <CardHeader className="flex flex-col gap-3 border-b border-petrobras-teal/12 bg-petrobras-teal/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-col gap-1"><CardTitle className="flex items-center gap-2 text-base"><HistoryIcon aria-hidden="true" className="size-4 text-petrobras-teal" />Histórico de atividades</CardTitle><CardDescription>Registro somente para consulta das pesquisas, seleções e ações realizadas no ServiceNow.</CardDescription></div><ExportButton onClick={() => setExportOpen(true)} disabled={isLoadingLogs || filteredHistoryRows.length === 0} /></CardHeader>
             <CardContent className="flex flex-col gap-4 p-4">
-              <div className="flex max-w-xl flex-col gap-2"><label htmlFor="history-ritm-filter" className="text-sm font-medium">Filtrar por RITM</label><Input id="history-ritm-filter" value={historyRitmFilter} onChange={(event) => setHistoryRitmFilter(event.target.value.toUpperCase())} placeholder="Ex.: RITM0012345" className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" /></div>
+              <div className="flex max-w-xl flex-col gap-2"><label htmlFor="history-ritm-filter" className="text-sm font-medium">Filtrar por RITM</label><Input id="history-ritm-filter" value={historyRitmFilter} onChange={(event) => { setHistoryRitmFilter(event.target.value.toUpperCase()); setHistoryPage(1) }} placeholder="Ex.: RITM0012345" className="h-9 rounded-lg border-petrobras-green/20 bg-background text-sm shadow-sm focus-visible:border-petrobras-green focus-visible:ring-petrobras-green/20" /></div>
               {isLoadingLogs ? <p role="status" className="py-2 text-sm text-muted-foreground">Carregando histórico…</p> : null}
               {historyError ? <div role="alert" className="flex flex-col gap-3 rounded-lg border border-destructive/25 bg-destructive/5 p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"><p>{historyError}</p><Button size="sm" variant="outline" onClick={() => void loadQueryLogs()}>Tentar novamente</Button></div> : null}
               {!isLoadingLogs && !historyError && filteredHistoryRows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma atividade corresponde ao RITM informado.</p> : null}
-              {filteredHistoryRows.length > 0 ? <div className="overflow-x-auto rounded-lg border border-border/70"><Table className="min-w-[880px] [&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5"><TableCaption className="sr-only">Pesquisas e seleções de RITM, com chave do usuário responsável.</TableCaption><TableHeader><TableRow className="bg-muted/20 hover:bg-muted/20"><TableHead className="w-40">RITM</TableHead><TableHead className="w-56">Data e hora</TableHead><TableHead className="w-72">Usuário (chave)</TableHead><TableHead className="w-64">Ação</TableHead></TableRow></TableHeader><TableBody>{filteredHistoryRows.map((entry) => <TableRow key={entry.id}><TableCell className="whitespace-nowrap font-mono text-sm font-medium">{entry.ritmNumber}</TableCell><TableCell className="whitespace-nowrap"><time className="text-sm text-muted-foreground" dateTime={entry.timestamp}>{formatTimestamp(entry.timestamp)}</time></TableCell><TableCell className="max-w-72 truncate font-mono text-sm" title={entry.actor}>{entry.actor || "Chave não identificada"}</TableCell><TableCell className="whitespace-nowrap text-sm">{entry.action}</TableCell></TableRow>)}</TableBody></Table></div> : null}
+              {filteredHistoryRows.length > 0 ? <div className="overflow-x-auto rounded-lg border border-border/70"><Table className="min-w-[880px] [&_th]:h-10 [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_td]:px-3 [&_td]:py-2.5"><TableCaption className="sr-only">Pesquisas e seleções de RITM, com chave do usuário responsável.</TableCaption><TableHeader><TableRow className="bg-muted/20 hover:bg-muted/20"><TableHead className="w-40">RITM</TableHead><TableHead className="w-56">Data e hora</TableHead><TableHead className="w-72">Usuário (chave)</TableHead><TableHead className="w-64">Ação</TableHead></TableRow></TableHeader><TableBody>{visibleHistoryRows.map((entry) => <TableRow key={entry.id}><TableCell className="whitespace-nowrap font-mono text-sm font-medium">{entry.ritmNumber}</TableCell><TableCell className="whitespace-nowrap"><time className="text-sm text-muted-foreground" dateTime={entry.timestamp}>{formatTimestamp(entry.timestamp)}</time></TableCell><TableCell className="max-w-72 truncate font-mono text-sm" title={entry.actor}>{entry.actor || "Chave não identificada"}</TableCell><TableCell className="whitespace-nowrap text-sm">{entry.action}</TableCell></TableRow>)}</TableBody></Table></div> : null}
+              {filteredHistoryRows.length > 0 ? <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p aria-live="polite" className="text-xs text-muted-foreground">Mostrando {historyPageStart + 1}–{Math.min(historyPageStart + HISTORY_PAGE_SIZE, filteredHistoryRows.length)} de {filteredHistoryRows.length} registros</p>{historyPageCount > 1 ? <nav aria-label="Paginação do histórico" className="flex items-center gap-2"><Button type="button" variant="outline" size="sm" onClick={() => setHistoryPage(currentHistoryPage - 1)} disabled={currentHistoryPage <= 1}><ChevronLeftIcon data-icon="inline-start" aria-hidden="true" />Anterior</Button><span className="min-w-24 text-center text-xs text-muted-foreground">Página {currentHistoryPage} de {historyPageCount}</span><Button type="button" variant="outline" size="sm" onClick={() => setHistoryPage(currentHistoryPage + 1)} disabled={currentHistoryPage >= historyPageCount}>Próxima<ChevronRightIcon data-icon="inline-end" aria-hidden="true" /></Button></nav> : null}</div> : null}
             </CardContent>
             </Card>
             <ExportFieldsDialog open={exportOpen} onOpenChange={setExportOpen} title="histórico e auditoria do ServiceNow" fields={historyExportFields} onConfirm={exportHistory} />
