@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/shared/page-layout"
+import Image from "next/image"
 import Link from "next/link"
 import { ActivityIcon, ArrowRightIcon, FolderKanbanIcon, MapIcon, PlusIcon, ShieldAlertIcon, UsersIcon } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -90,38 +90,56 @@ export function ExecutiveDashboard({ role, canCreateProject, projects, totalMemb
   const featuredProjects = projects.filter((project) => project.status === "ativo").slice(0, 3)
 
   const indicators = [
-    { label: "Área de rede ativos", value: activeProjects, icon: FolderKanbanIcon, href: "/projetos" },
-    { label: role === "auditor" ? "Mapas de acesso" : "Membros nas áreas", value: role === "auditor" ? totalMapas : totalMembros, icon: role === "auditor" ? MapIcon : UsersIcon, href: role === "auditor" ? "/pesquisas" : "/projetos" },
-    { label: "Inconsistências", value: inconsistencias, icon: ShieldAlertIcon, href: "/relatorios" },
+    { label: "Área de rede ativos", value: activeProjects, icon: FolderKanbanIcon, href: "/projetos", tone: "green" },
+    { label: role === "auditor" ? "Mapas de acesso" : "Membros nas áreas", value: role === "auditor" ? totalMapas : totalMembros, icon: role === "auditor" ? MapIcon : UsersIcon, href: role === "auditor" ? "/pesquisas" : "/projetos", tone: "blue" },
+    { label: "Inconsistências", value: inconsistencias, icon: ShieldAlertIcon, href: "/relatorios", tone: "yellow" },
   ]
 
   return (
     <div className="sw-motion flex flex-col gap-8">
-      <PageHeader
-        eyebrow={view.focus}
-        title={view.label}
-        description={view.description}
-        imageSide="right"
-      />
-
-      <section aria-label="Ações rápidas" className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card/70 p-3">
-        <span className="mr-1 text-xs font-semibold text-muted-foreground">Comece por aqui</span>
-        <Link href="/projetos" className="sigac-focus-ring inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/5"><FolderKanbanIcon className="size-4 text-primary" />Consultar área de rede</Link>
-        {canCreateProject ? <Link href="/projetos/novo" className="sigac-focus-ring inline-flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/8 px-3 py-2 text-xs font-medium text-primary transition-colors hover:bg-primary/15"><PlusIcon className="size-4" />Criar área de rede</Link> : null}
-      </section>
+      <header className="relative isolate flex min-h-[250px] flex-col justify-between gap-8 overflow-hidden rounded-3xl bg-petrobras-green p-6 text-primary-foreground shadow-lg sm:min-h-[280px] sm:flex-row sm:items-center sm:p-8 lg:p-10">
+        <Image src="/images/dashboard-team-banner.png" alt="" fill priority sizes="(min-width: 1024px) 80vw, 100vw" className="pointer-events-none absolute inset-0 -z-20 object-cover object-center opacity-70" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-petrobras-green via-petrobras-green/90 to-petrobras-blue/35" />
+        <div className="relative z-10 flex max-w-2xl flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-2 rounded-full bg-petrobras-yellow px-3 py-1.5 text-[10px] font-bold tracking-[0.16em] text-accent-foreground uppercase"><span className="size-1.5 rounded-full bg-petrobras-green" />SIGAC</span>
+            <span className="text-xs font-semibold tracking-wide text-primary-foreground/85">{view.focus}</span>
+          </div>
+          <div className="flex flex-col gap-2">
+            <h1 className="font-heading text-3xl font-semibold tracking-tight text-balance text-primary-foreground sm:text-4xl lg:text-[2.75rem]">{view.label}</h1>
+            <p className="max-w-xl text-sm leading-6 text-primary-foreground/90 sm:text-base">{view.description}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Link href="/projetos" className="sigac-focus-ring inline-flex min-h-10 items-center gap-2 rounded-lg bg-petrobras-yellow px-4 py-2 text-sm font-semibold text-accent-foreground transition-colors hover:bg-petrobras-yellow/90"><FolderKanbanIcon className="size-4" />Consultar áreas de rede</Link>
+            {canCreateProject ? <Link href="/projetos/novo" className="sigac-focus-ring inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary-foreground/35 bg-primary-foreground/10 px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-foreground/20"><PlusIcon className="size-4" />Criar área</Link> : null}
+          </div>
+        </div>
+        <div aria-hidden="true" className="relative z-10 hidden shrink-0 rounded-2xl border border-primary-foreground/20 bg-primary-foreground/10 p-4 backdrop-blur-sm sm:flex sm:flex-col sm:gap-2">
+          <span className="text-[10px] font-semibold tracking-[0.16em] text-primary-foreground/75 uppercase">Painel de controle</span>
+          <span className="flex items-center gap-2 text-sm font-semibold text-primary-foreground"><span className="size-2 rounded-full bg-petrobras-yellow" />Operação em foco</span>
+        </div>
+      </header>
 
       <section aria-label="Indicadores essenciais" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {indicators.map((item) => (
-          <Link key={item.label} href={item.href} className="group">
-            <Card className="sigac-surface h-full border-0 ring-1 ring-border/70 transition-all duration-300 hover:-translate-y-0.5 hover:ring-petrobras-green/50 hover:shadow-md">
-              <CardContent className="flex items-center gap-4 p-5 sm:p-6">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-petrobras-green/10 text-petrobras-green ring-1 ring-inset ring-petrobras-green/20"><item.icon className="size-5" /></span>
-                <span className="min-w-0 flex-1"><strong className="block font-heading text-2xl font-semibold tracking-tight sm:text-[1.7rem]">{item.value}</strong><span className="mt-1 block text-xs text-muted-foreground">{item.label}</span><span className="mt-3 block h-1 w-16 rounded-full bg-petrobras-green/20"><span className="block h-full w-2/3 rounded-full bg-petrobras-green/70" /></span></span>
-                <ArrowRightIcon className="size-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
+        {indicators.map((item) => {
+          const tone = item.tone === "yellow"
+            ? { background: "bg-petrobras-yellow/20", color: "text-accent-foreground", ring: "ring-petrobras-yellow/45", progress: "bg-petrobras-yellow" }
+            : item.tone === "blue"
+              ? { background: "bg-petrobras-blue/10", color: "text-petrobras-blue", ring: "ring-petrobras-blue/25", progress: "bg-petrobras-blue/75" }
+              : { background: "bg-petrobras-green/10", color: "text-petrobras-green", ring: "ring-petrobras-green/25", progress: "bg-petrobras-green/70" }
+
+          return (
+            <Link key={item.label} href={item.href} className="group">
+              <Card className="sigac-surface h-full border-0 ring-1 ring-border/70 transition-all duration-300 hover:-translate-y-0.5 hover:ring-petrobras-green/50 hover:shadow-md">
+                <CardContent className="flex items-center gap-4 p-5 sm:p-6">
+                  <span className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${tone.background} ${tone.color} ring-1 ring-inset ${tone.ring}`}><item.icon className="size-5" /></span>
+                  <span className="min-w-0 flex-1"><strong className="block font-heading text-2xl font-semibold tracking-tight sm:text-[1.7rem]">{item.value}</strong><span className="mt-1 block text-xs text-muted-foreground">{item.label}</span><span className="mt-3 block h-1 w-16 rounded-full bg-muted"><span className={`block h-full w-2/3 rounded-full ${tone.progress}`} /></span></span>
+                  <ArrowRightIcon className="size-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
+                </CardContent>
+              </Card>
+            </Link>
+          )
+        })}
       </section>
 
       <p className="text-xs text-muted-foreground">Dados consultados em {formatActivityDate(consultedAt)} · Fonte: banco de dados</p>
