@@ -94,6 +94,24 @@ export async function getPendingServiceNowRitms(page = 1, status?: string) {
   return request<PendingServiceNowRitmPage>(`/api/servicenow/ritms/pending?${query}`)
 }
 
+export type ServiceNowRitmPresenceResponse = {
+  analysts: Array<{ key: string; name: string }>
+}
+
+export function heartbeatServiceNowRitmPresence(ritmNumber: string, clientId: string) {
+  return request<ServiceNowRitmPresenceResponse>(
+    `/api/servicenow/ritms/${encodeURIComponent(ritmNumber)}/presence/heartbeat`,
+    { method: "POST", body: JSON.stringify({ client_id: clientId }) },
+  )
+}
+
+export function leaveServiceNowRitmPresence(ritmNumber: string, clientId: string) {
+  return request<void>(
+    `/api/servicenow/ritms/${encodeURIComponent(ritmNumber)}/presence/${encodeURIComponent(clientId)}`,
+    { method: "DELETE" },
+  )
+}
+
 export async function getServiceNowQueryHistory(params: { page?: number; limit?: number; ritmNumber?: string } = {}) {
   const query = new URLSearchParams()
   if (params.page) query.set("page", String(params.page))

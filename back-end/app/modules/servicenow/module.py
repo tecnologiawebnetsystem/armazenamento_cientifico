@@ -1,8 +1,10 @@
+import re
 from time import perf_counter
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from pydantic import UUID4
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import CurrentUser
@@ -10,8 +12,14 @@ from app.core.authorization import canonical_role, require_capability
 from app.db.session import get_session
 from app.modules.databricks.service import get_pending_ritms_page
 
-from .repository import ServiceNowRepository
-from .schemas import RitmQueryLogPage, RitmStatusUpdateRequest, RitmStatusUpdateResponse
+from .repository import ServiceNowPresenceRepository, ServiceNowRepository
+from .schemas import (
+    RitmPresenceHeartbeatRequest,
+    RitmPresenceResponse,
+    RitmQueryLogPage,
+    RitmStatusUpdateRequest,
+    RitmStatusUpdateResponse,
+)
 from .service import query_ritm
 
 router = APIRouter(prefix="/api/servicenow", tags=["ServiceNow"])
@@ -27,12 +35,50 @@ def _query_actor_key(current_user: dict) -> str:
     return str(current_user.get("cav4_user_id") or current_user.get("user_login") or current_user.get("user_id") or "Usuário não identificado")
 
 
+def _presence_identity(current_user: dict) -> tuple[str, str, str]:
+    profile_data = current_user.get("profile_data") or {}
+    actor_key = str(
+        current_user.get("cav4_user_id")
+        or current_user.get("user_login")
+        or profile_data.get("cav4_user_id")
+        or profile_data.get("user_login")
+        or current_user.get("user_id")
+        or current_user.get("id")
+        or ""
+    )
+    actor_id = str(
+        current_user.get("cav4_user_id")
+        or current_user.get("user_login")
+        or profile_data.get("cav4_user_id")
+        or profile_data.get("user_login")
+        or current_user.get("user_id")
+        or current_user.get("id")
+        or ""
+    )
+    actor_name = str(
+        current_user.get("nome")
+        or current_user.get("display_name")
+        or profile_data.get("display_name")
+        or actor_key
+    )
+    if not actor_id or not actor_key:
+        raise HTTPException(status_code=401, detail="Identidade do analista indisponível")
+    return actor_id[:255], actor_key[:80], actor_name[:200]
+
+
+def _normalize_presence_ritm(ritm_number: str) -> str:
+    normalized = ritm_number.strip().upper()
+    if not re.fullmatch(r"RITM\d{5,}", normalized):
+        raise HTTPException(status_code=422, detail="Identificador RITM inválido")
+    return normalized
+
+
 @router.post("/ritms/{ritm_number}/query")
 async def query_ritm_route(
     ritm_number: Annotated[str, Path(min_length=9, max_length=32)],
     request: Request,
     current_user: CurrentUser,
-    session: AsyncSession = Depends(get_session),
+    session: Annotated[AsyncSession, Depends(get_session)],
 ):
     _require_servicenow_access(current_user)
     normalized = ritm_number.strip().upper()
@@ -73,10 +119,59 @@ async def query_ritm_route(
     return result
 
 
+@router.post(
+    "/ritms/{ritm_number}/presence/heartbeat",
+    response_model=RitmPresenceResponse,
+)
+async def heartbeat_ritm_presence(
+    ritm_number: Annotated[str, Path(min_length=9, max_length=32)],
+    payload: RitmPresenceHeartbeatRequest,
+    request: Request,
+    current_user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> RitmPresenceResponse:
+    _require_servicenow_access(current_user)
+    request.state.audit_skip = True
+    normalized = _normalize_presence_ritm(ritm_number)
+    actor_id, actor_key, actor_name = _presence_identity(current_user)
+    analysts = await ServiceNowPresenceRepository(session).heartbeat(
+        ritm_number=normalized,
+        actor_id=actor_id,
+        actor_key=actor_key,
+        actor_name=actor_name,
+        client_id=str(payload.client_id),
+    )
+    return RitmPresenceResponse(analysts=analysts)
+
+
+@router.delete(
+    "/ritms/{ritm_number}/presence/{client_id}",
+    status_code=204,
+    response_class=Response,
+)
+async def leave_ritm_presence(
+    ritm_number: Annotated[str, Path(min_length=9, max_length=32)],
+    client_id: Annotated[UUID4, Path()],
+    request: Request,
+    current_user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    _require_servicenow_access(current_user)
+    request.state.audit_skip = True
+    normalized = _normalize_presence_ritm(ritm_number)
+    actor_id, _, _ = _presence_identity(current_user)
+    await ServiceNowPresenceRepository(session).leave(
+        ritm_number=normalized,
+        actor_id=actor_id,
+        client_id=str(client_id),
+    )
+    return Response(status_code=204)
+
+
 @router.get("/query-history", response_model=RitmQueryLogPage)
 async def list_query_history(
     current_user: CurrentUser,
-    session: AsyncSession = Depends(get_session),
+    session: Annotated[AsyncSession, Depends(get_session)],
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=25, ge=1, le=100),
     ritm_number: str | None = Query(default=None, min_length=9, max_length=32, pattern=r"^RITM\d{5,}$"),

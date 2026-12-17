@@ -20,7 +20,6 @@ from app.modules.catalogs.models import (
     ResponsibleArea,
 )
 from app.modules.folders.models import Folder
-from app.modules.servicenow.models import ServiceNowQueryLog
 from app.modules.projects.models import (
     Project,
     ProjectAccessGroup,
@@ -29,6 +28,7 @@ from app.modules.projects.models import (
     ProjectGroup,
     ProjectMember,
 )
+from app.modules.servicenow.models import ServiceNowQueryLog, ServiceNowRitmPresence
 from app.modules.users.models import Profile, User
 
 __all__ = [
@@ -53,6 +53,7 @@ __all__ = [
     "ReportType",
     "ResponsibleArea",
     "ServiceNowQueryLog",
+    "ServiceNowRitmPresence",
     "User",
     "UserSession",
 ]
@@ -63,7 +64,7 @@ _ORM_MODELS = (
     ProfileModule, ProfilePermission, Project, ProjectAccessGroup,
     ProjectFolderAccessMember, ProjectFolderAccessSnapshot, ProjectGroup, ProjectMember,
     ProjectStatus, ReportField, ReportType, ResponsibleArea,
-    User, UserSession,
+    ServiceNowRitmPresence, User, UserSession,
 )
 
 # A tupla mantém referências aos modelos importados para o carregamento do metadata.

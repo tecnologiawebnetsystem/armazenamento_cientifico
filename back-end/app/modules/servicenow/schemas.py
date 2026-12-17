@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import UUID4, BaseModel, ConfigDict, Field
 
 
 class RitmStatusUpdateRequest(BaseModel):
@@ -33,3 +33,18 @@ class RitmQueryLogPage(BaseModel):
     limit: int
     total: int
     totalPages: int
+
+
+class RitmPresenceHeartbeatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    client_id: UUID4
+
+
+class RitmPresenceAnalyst(BaseModel):
+    key: str
+    name: str
+
+
+class RitmPresenceResponse(BaseModel):
+    analysts: list[RitmPresenceAnalyst]

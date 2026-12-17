@@ -1,10 +1,11 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .models import ServiceNowQueryLog
+from .models import ServiceNowQueryLog, ServiceNowRitmPresence
 
 
 class ServiceNowRepository:
@@ -39,3 +40,87 @@ class ServiceNowRepository:
             .limit(limit)
         )
         return list(result.all()), total
+
+
+class ServiceNowPresenceRepository:
+    lease_seconds = 20
+
+    def __init__(self, session: AsyncSession):
+        self.session = session
+
+    async def heartbeat(
+        self,
+        *,
+        ritm_number: str,
+        actor_id: str,
+        actor_key: str,
+        actor_name: str,
+        client_id: str,
+    ) -> list[dict[str, str]]:
+        now = datetime.now(UTC)
+        expires_at = now + timedelta(seconds=self.lease_seconds)
+        await self.session.execute(
+            delete(ServiceNowRitmPresence).where(ServiceNowRitmPresence.expires_at <= now)
+        )
+        criteria = (
+            ServiceNowRitmPresence.ritm_number == ritm_number,
+            ServiceNowRitmPresence.actor_id == actor_id,
+            ServiceNowRitmPresence.client_id == client_id,
+        )
+        updated = await self.session.execute(
+            update(ServiceNowRitmPresence)
+            .where(*criteria)
+            .values(actor_key=actor_key[:80], actor_name=actor_name[:200], last_seen_at=now, expires_at=expires_at)
+        )
+        if not updated.rowcount:
+            self.session.add(ServiceNowRitmPresence(
+                id=str(uuid4()),
+                ritm_number=ritm_number,
+                actor_id=actor_id[:255],
+                actor_key=actor_key[:80],
+                actor_name=actor_name[:200],
+                client_id=client_id,
+                last_seen_at=now,
+                expires_at=expires_at,
+            ))
+            try:
+                await self.session.commit()
+            except IntegrityError:
+                await self.session.rollback()
+                await self.session.execute(
+                    update(ServiceNowRitmPresence)
+                    .where(*criteria)
+                    .values(actor_key=actor_key[:80], actor_name=actor_name[:200], last_seen_at=now, expires_at=expires_at)
+                )
+                await self.session.commit()
+        else:
+            await self.session.commit()
+        return await self.list_other_analysts(ritm_number=ritm_number, current_actor_id=actor_id)
+
+    async def list_other_analysts(
+        self, *, ritm_number: str, current_actor_id: str
+    ) -> list[dict[str, str]]:
+        now = datetime.now(UTC)
+        rows = await self.session.scalars(
+            select(ServiceNowRitmPresence)
+            .where(
+                ServiceNowRitmPresence.ritm_number == ritm_number,
+                ServiceNowRitmPresence.expires_at > now,
+                ServiceNowRitmPresence.actor_id != current_actor_id,
+            )
+            .order_by(ServiceNowRitmPresence.last_seen_at.desc())
+        )
+        analysts: dict[str, dict[str, str]] = {}
+        for row in rows:
+            analysts.setdefault(row.actor_id, {"key": row.actor_key, "name": row.actor_name})
+        return list(analysts.values())
+
+    async def leave(self, *, ritm_number: str, actor_id: str, client_id: str) -> None:
+        await self.session.execute(
+            delete(ServiceNowRitmPresence).where(
+                ServiceNowRitmPresence.ritm_number == ritm_number,
+                ServiceNowRitmPresence.actor_id == actor_id,
+                ServiceNowRitmPresence.client_id == client_id,
+            )
+        )
+        await self.session.commit()
