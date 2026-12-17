@@ -113,10 +113,10 @@ export function ExecutiveDashboard({ role, canCreateProject, projects, totalMemb
       <section aria-label="Indicadores essenciais" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {indicators.map((item) => {
           const tone = item.tone === "yellow"
-            ? { background: "bg-petrobras-yellow/20", color: "text-accent-foreground", ring: "ring-petrobras-yellow/45", progress: "bg-petrobras-yellow", surface: "border-t-petrobras-yellow bg-petrobras-yellow/5", hover: "hover:ring-petrobras-yellow/45" }
+            ? { background: "bg-petrobras-yellow/20", color: "text-accent-foreground", ring: "ring-petrobras-yellow/45", progress: "bg-petrobras-yellow", surface: "border-t-petrobras-yellow !bg-petrobras-yellow/10", hover: "hover:ring-petrobras-yellow/45" }
             : item.tone === "blue"
-              ? { background: "bg-petrobras-blue/10", color: "text-petrobras-blue", ring: "ring-petrobras-blue/25", progress: "bg-petrobras-blue/75", surface: "border-t-petrobras-blue bg-petrobras-blue/5", hover: "hover:ring-petrobras-blue/35" }
-              : { background: "bg-petrobras-green/10", color: "text-petrobras-green", ring: "ring-petrobras-green/25", progress: "bg-petrobras-green/70", surface: "border-t-petrobras-green bg-petrobras-green/5", hover: "hover:ring-petrobras-green/50" }
+              ? { background: "bg-petrobras-blue/10", color: "text-petrobras-blue", ring: "ring-petrobras-blue/25", progress: "bg-petrobras-blue/75", surface: "border-t-petrobras-blue !bg-petrobras-blue/8", hover: "hover:ring-petrobras-blue/35" }
+              : { background: "bg-petrobras-green/10", color: "text-petrobras-green", ring: "ring-petrobras-green/25", progress: "bg-petrobras-green/70", surface: "border-t-petrobras-green !bg-petrobras-green/8", hover: "hover:ring-petrobras-green/50" }
 
           return (
             <Link key={item.label} href={item.href} className="group sigac-focus-ring rounded-xl">

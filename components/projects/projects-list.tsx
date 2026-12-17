@@ -54,11 +54,14 @@ function StatCard({
   label: string
   value: string | number
   accent?: string
-  tone?: "green" | "yellow"
+  tone?: "green" | "yellow" | "blue" | "teal"
   }) {
-  const surfaceTone = tone === "yellow"
-  ? "border-t-petrobras-yellow bg-petrobras-yellow/5 hover:ring-petrobras-yellow/35"
-  : "border-t-petrobras-green bg-petrobras-green/5 hover:ring-petrobras-green/40"
+  const surfaceTone = {
+  green: "border-t-petrobras-green bg-petrobras-green/5 hover:ring-petrobras-green/40",
+  yellow: "border-t-petrobras-yellow bg-petrobras-yellow/10 hover:ring-petrobras-yellow/35",
+  blue: "border-t-petrobras-blue bg-petrobras-blue/5 hover:ring-petrobras-blue/35",
+  teal: "border-t-petrobras-teal bg-petrobras-teal/5 hover:ring-petrobras-teal/35",
+  }[tone]
 
   return (
   <div className={`sigac-surface flex items-center gap-3 rounded-xl border border-border/70 border-t-4 p-4 shadow-sm ring-1 ring-border/40 transition-all duration-200 hover:-translate-y-1 hover:shadow-md ${surfaceTone}`}>
@@ -224,8 +227,8 @@ export function ProjectsList({ canCreate }: { canCreate: boolean }) {
           icon={CircleCheckIcon}
           label="Ativos"
           value={stats.ativos}
-          accent="bg-petrobras-green/15 text-petrobras-green"
-          tone="green"
+          accent="bg-petrobras-teal/10 text-petrobras-teal"
+          tone="teal"
         />
         <StatCard
           icon={PauseCircleIcon}
@@ -238,8 +241,8 @@ export function ProjectsList({ canCreate }: { canCreate: boolean }) {
           icon={DatabaseIcon}
           label="Armazenamento"
           value={formatStorage(stats.armazenamento)}
-          accent="bg-petrobras-yellow/20 text-accent-foreground"
-          tone="yellow"
+          accent="bg-petrobras-blue/10 text-petrobras-blue"
+          tone="blue"
         />
       </div>
 
