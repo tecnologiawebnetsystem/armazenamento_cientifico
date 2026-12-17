@@ -27,18 +27,24 @@ type PageHeaderProps = {
   imageSide?: "left" | "right"
   imageSrc?: string
   imageLayout?: "side" | "full"
+  tone?: "default" | "petrobras-yellow"
 }
 
-export function PageHeader({ eyebrow, title, description, actions, className, imageSide, imageSrc = "/images/dashboard-team-banner.png", imageLayout = "side" }: PageHeaderProps) {
+export function PageHeader({ eyebrow, title, description, actions, className, imageSide, imageSrc = "/images/dashboard-team-banner.png", imageLayout = "side", tone = "default" }: PageHeaderProps) {
   const imagePosition = imageSide === "left" ? "left-0" : "right-0"
-  const imageGradient = imageLayout === "full"
-    ? "bg-gradient-to-r from-card/75 via-card/45 to-transparent"
-    : imageSide === "left"
-      ? "bg-gradient-to-r from-card/55 via-card/85 to-card"
-      : "bg-gradient-to-r from-card via-card/90 to-card/15"
+  const imageGradient = tone === "petrobras-yellow"
+    ? "bg-gradient-to-r from-petrobras-yellow/10 via-petrobras-yellow/20 to-petrobras-yellow/35"
+    : imageLayout === "full"
+      ? "bg-gradient-to-r from-card/75 via-card/45 to-transparent"
+      : imageSide === "left"
+        ? "bg-gradient-to-r from-card/55 via-card/85 to-card"
+        : "bg-gradient-to-r from-card via-card/90 to-card/15"
 
   return (
-    <header className={cn("sigac-grid sigac-surface relative isolate flex min-h-[220px] flex-col justify-center gap-4 overflow-hidden rounded-[1.5rem] border border-border/70 p-6 shadow-sm sm:min-h-[240px] sm:p-7 lg:min-h-[260px] lg:p-8 sm:flex-row sm:items-center sm:justify-between", className)}>
+    <header
+      style={tone === "petrobras-yellow" ? { backgroundColor: "color-mix(in oklch, var(--petrobras-yellow) 16%, var(--card))" } : undefined}
+      className={cn("sigac-grid sigac-surface relative isolate flex min-h-[220px] flex-col justify-center gap-4 overflow-hidden rounded-[1.5rem] border border-border/70 p-6 shadow-sm sm:min-h-[240px] sm:p-7 lg:min-h-[260px] lg:p-8 sm:flex-row sm:items-center sm:justify-between", className)}
+    >
       {imageSide ? (
         <>
           <div aria-hidden="true" className={cn("pointer-events-none absolute", imageLayout === "full" ? "inset-0 w-full" : cn("inset-y-0 w-full sm:w-2/3", imagePosition))}>
