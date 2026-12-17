@@ -17,3 +17,24 @@ export function getServiceNowStatusClasses(status: string) {
       return "border-border bg-muted text-muted-foreground"
   }
 }
+
+export function getServiceNowStatusTextClass(status: string) {
+  switch (status) {
+    case "Concluído":
+    case "Sucesso":
+      return "text-success"
+    case "Falha":
+    case "Falha de integração":
+      return "text-destructive"
+    case "Em processamento":
+    case "Processando":
+    case "Em andamento":
+      return "text-petrobras-blue"
+    case "Pendente":
+    case "Aberto":
+    case "Não encontrado":
+      return "text-warning-foreground"
+    default:
+      return "text-muted-foreground"
+  }
+}

@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { ServiceNowAccessGroup, ServiceNowOperationRun } from "@/lib/servicenow"
-import { getServiceNowStatusClasses } from "@/components/servicenow/status-colors"
+import { getServiceNowStatusTextClass } from "@/components/servicenow/status-colors"
 
 type AccessOperationsTableProps = {
   groups: ServiceNowAccessGroup[]
@@ -110,7 +110,7 @@ export function AccessOperationsTable({ groups, runs, canProcess, autoSelectPend
                         <TableCell><span className="inline-flex items-center gap-2 text-sm"><OperationIcon aria-hidden="true" className="size-4 text-primary" />{isGrant ? "Concessão" : "Revogação"}</span></TableCell>
                         <TableCell className="min-w-36">
                           <div className="flex flex-col items-start gap-1.5">
-                            <Badge variant={getStatusVariant(status)} className={getServiceNowStatusClasses(status)}>{status === "Processando" ? <LoaderCircleIcon aria-hidden="true" className="mr-1 size-3.5 animate-spin" /> : status === "Falha" ? <CircleAlertIcon aria-hidden="true" className="mr-1 size-3.5" /> : null}{status}</Badge>
+                            <Badge variant={getStatusVariant(status)} className={getServiceNowStatusTextClass(status)}>{status === "Processando" ? <LoaderCircleIcon aria-hidden="true" className="mr-1 size-3.5 animate-spin" /> : status === "Falha" ? <CircleAlertIcon aria-hidden="true" className="mr-1 size-3.5" /> : null}{status}</Badge>
                             {run?.attempts ? <span className="text-[11px] text-muted-foreground">Tentativa {run.attempts}{run.failureCategory ? ` · ${run.failureCategory}` : ""}</span> : null}
                             {run?.message && status === "Falha" ? <span className="max-w-52 text-xs leading-5 text-destructive">{run.message}</span> : null}
                           </div>

@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { PendingServiceNowRitm, ServiceNowGateway } from "@/lib/servicenow"
-import { getServiceNowStatusClasses } from "@/components/servicenow/status-colors"
+import { getServiceNowStatusClasses, getServiceNowStatusTextClass } from "@/components/servicenow/status-colors"
 import { NewProjectForm } from "@/components/projects/new-project-form"
 import { RitmPresence } from "@/components/servicenow/ritm-presence"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -557,7 +557,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
                   return (
                     <TableRow key={`${baseRowKey}-${occurrence}`} tabIndex={0} aria-selected={isSelected} onClick={() => selectRequest(request)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectRequest(request) } }} className="cursor-pointer transition-colors odd:bg-background even:bg-petrobras-green/5 hover:bg-petrobras-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=selected]:bg-primary/10" data-state={isSelected ? "selected" : undefined}>
                       <TableCell className="font-mono font-semibold">{ritmNumber}</TableCell>
-                      <TableCell><Badge variant="outline" title={displayValue(request.Status)} className={`${getServiceNowStatusClasses(displayValue(request.Status))} min-w-0 max-w-full h-auto min-h-5 whitespace-normal break-words text-center leading-tight`}>{displayValue(request.Status)}</Badge></TableCell>
+                      <TableCell><Badge variant="outline" title={displayValue(request.Status)} className={`${getServiceNowStatusTextClass(displayValue(request.Status))} min-w-0 max-w-full h-auto min-h-5 whitespace-normal break-words text-center leading-tight`}>{displayValue(request.Status)}</Badge></TableCell>
                       <TableCell className="whitespace-normal break-words" title={displayValue(request.cat_operacional_n2)}>{displayValue(request.cat_operacional_n2)}</TableCell>
                       <TableCell className="whitespace-normal break-words" title={displayValue(request.cat_operacional_n3)}>{displayValue(request.cat_operacional_n3)}</TableCell>
                       <TableCell className="whitespace-normal"><span className="inline-flex flex-wrap items-center gap-1.5 text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-3.5 shrink-0" />{formatRequestDate(request.data_atualizacao)}</span></TableCell>
