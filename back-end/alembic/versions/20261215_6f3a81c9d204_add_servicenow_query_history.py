@@ -31,6 +31,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),
         schema=SCHEMA,
+        if_not_exists=True,
     )
     for column in ("ritm_number", "status", "correlation_id", "created_at"):
         op.create_index(
@@ -38,6 +39,7 @@ def upgrade() -> None:
             "servicenow_query_logs",
             [column],
             schema=SCHEMA,
+            if_not_exists=True,
         )
     op.execute(
         sa.text(

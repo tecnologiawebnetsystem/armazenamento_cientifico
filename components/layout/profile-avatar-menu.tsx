@@ -1,11 +1,11 @@
 "use client"
 
-import { ChevronDownIcon, LogOutIcon, MapPinIcon, UserRoundIcon } from "lucide-react"
+import { BriefcaseBusinessIcon, Building2Icon, ChevronDownIcon, KeyRoundIcon, LogOutIcon, MailIcon, ShieldCheckIcon } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import useSWR from "swr"
 import { getProfilePhoto, logout } from "@/lib/api-client"
-import { roleDescription, roleLabel } from "@/hooks/use-permissions"
+import { roleLabel } from "@/hooks/use-permissions"
 import type { User } from "@/lib/types"
 
 function initials(name: string) {
@@ -15,10 +15,15 @@ function initials(name: string) {
 export function ProfileAvatarMenu({ user, onLogout }: { user: User; onLogout: () => void }) {
   const { data: profilePhoto } = useSWR(`/api/profile-photo/${user.email || user.chaveCav4}`, getProfilePhoto, {
     revalidateOnFocus: false,
-    onSuccess: (result) => console.info("Foto Entra ID:", result.status, result.reason || "ok"),
-    onError: (error) => console.error("Falha ao consultar foto Entra ID:", error),
   })
   const avatarUrl = profilePhoto?.photo || user.avatarUrl
+  const profileFields = [
+    { label: "E-mail", value: user.email, icon: MailIcon },
+    { label: "Cargo", value: user.cargo, icon: BriefcaseBusinessIcon },
+    { label: "Área / departamento", value: user.area, icon: Building2Icon },
+    { label: "Perfil SIGAC", value: roleLabel(user.role), icon: ShieldCheckIcon },
+    { label: "Chave SIGAC", value: user.chaveCav4, icon: KeyRoundIcon },
+  ].filter((field) => Boolean(field.value))
 
   async function handleLogout() {
     await logout()
@@ -38,22 +43,26 @@ export function ProfileAvatarMenu({ user, onLogout }: { user: User; onLogout: ()
         </span>
         <ChevronDownIcon className="hidden size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180 md:block" aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={10} className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border-petrobras-green/20 bg-card p-0 text-card-foreground shadow-[0_18px_45px_color-mix(in_oklch,var(--petrobras-green)_18%,transparent)]">
-        <div className="relative bg-petrobras-green px-5 py-4 text-white"><div className="absolute inset-x-0 top-0 h-1 bg-petrobras-yellow" aria-hidden="true" />
-          <div className="min-w-0">
-            <p className="text-base font-bold leading-tight text-balance">{user.nome || user.chaveCav4 || "Usuário corporativo"}</p>
-            <p className="mt-1 truncate text-xs text-white/85">{user.email || "E-mail não informado"}</p>
-          </div>
-          <div className="mt-4 flex items-center gap-2 border-t border-white/20 pt-3 text-sm text-white/90"><MapPinIcon className="size-4 shrink-0 text-petrobras-yellow" aria-hidden="true" /><span className="truncate">{user.area || user.cargo || "Área corporativa"}</span></div>
+      <DropdownMenuContent align="end" sideOffset={10} className="w-[min(26rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border-petrobras-green/20 bg-card p-0 text-card-foreground shadow-[0_18px_45px_color-mix(in_oklch,var(--petrobras-green)_18%,transparent)]">
+        <div className="relative bg-petrobras-green px-5 py-4 text-white">
+          <div className="absolute inset-x-0 top-0 h-1 bg-petrobras-yellow" aria-hidden="true" />
+          <p className="text-base font-bold leading-tight text-balance">{user.nome || "Usuário corporativo"}</p>
+          <p className="mt-1 text-xs text-white/85">Informações disponíveis no seu acesso</p>
         </div>
 
-        <div className="grid gap-2.5 px-5 py-3.5">
-          <div className="flex items-start gap-2.5">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><UserRoundIcon className="size-3.5" aria-hidden="true" /></span>
-            <div className="min-w-0"><p className="text-[10px] text-muted-foreground">Cargo</p><p className="text-sm font-semibold leading-snug text-foreground">{user.cargo || roleLabel(user.role)}</p><p className="mt-0.5 break-all text-xs text-muted-foreground">{user.email || "E-mail não informado"}</p></div>
-          </div>
-          <p className="text-[11px] leading-snug text-muted-foreground">{user.chaveCav4 ? `Chave: ${user.chaveCav4}` : roleDescription(user.role)}</p>
-        </div>
+        <section aria-label="Dados do perfil" className="grid gap-x-5 gap-y-4 px-5 py-4 sm:grid-cols-2">
+          {profileFields.map(({ label, value, icon: Icon }) => (
+            <div key={label} className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <Icon className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <p className="mt-0.5 break-words text-sm font-medium leading-snug text-foreground">{value}</p>
+              </div>
+            </div>
+          ))}
+        </section>
 
         <DropdownMenuSeparator className="m-0" />
         <div className="p-1.5">

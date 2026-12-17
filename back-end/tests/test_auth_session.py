@@ -97,8 +97,11 @@ async def test_start_creates_session_log_and_updates_last_login(factory):
     assert session.expires_at > datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=settings.session_hours - 1)
 
     (log,) = await rows(factory, ActivityLog)
-    assert (log.user_id, log.action, log.entity, log.entity_id, log.result) == ("GFZ3", "cav4_authorization", "session", session_id, "success")
-    assert json.loads(log.details)["roles_received"] == ["ADM"]
+    assert (log.user_id, log.action, log.entity, log.entity_id, log.result) == ("GFZ3", "cav4_authorization", "session", session_id, "sucesso")
+    details = json.loads(log.details)
+    assert details["roles_received"] == ["ADM"]
+    assert details["origem_evento"] == "servidor"
+    assert details["_integridade"]["sequencia"] == 1
 
     user = next(u for u in await rows(factory, User) if u.user_id == "GFZ3")
     assert user.last_login_at is not None
@@ -164,7 +167,15 @@ async def test_session_identity_has_profile_and_only_allowed_active_permissions(
 
 async def test_session_identity_ignores_expired_sessions(factory):
     async with factory() as db:
-        db.add(UserSession(id="velha", user_id="GFZ3", profile_id="ADM", profile_data={}, expires_at=datetime(2000, 1, 1)))  # noqa: DTZ001 - sessions.expires_at é sem fuso
+        db.add(
+            UserSession(
+                id="velha",
+                user_id="GFZ3",
+                profile_id="ADM",
+                profile_data={},
+                expires_at=datetime(2000, 1, 1),
+            )
+        )  # sessions.expires_at é sem fuso
         await db.commit()
     async with factory() as db:
         assert await AuthRepository(db).find_session_identity("velha") is None

@@ -206,7 +206,6 @@ export async function login(email: string) {
     await recordAuditEvent({
       action: AUDIT_ACTIONS.LOGIN,
       entity: "sessao",
-      details: { identificador: email },
     }).catch(() => undefined)
     return response
   } catch (error) {
@@ -214,11 +213,7 @@ export async function login(email: string) {
       action: AUDIT_ACTIONS.LOGIN_FAILED,
       entity: "sessao",
       result: "erro",
-      details: {
-        identificador: email,
-        motivo:
-          error instanceof Error ? error.message : "Falha de autenticação",
-      },
+      details: { motivo: "Falha de autenticação" },
     }).catch(() => undefined)
     throw error
   }
@@ -250,12 +245,6 @@ export function recordAuditEvent(event: {
 }) {
   const details = {
     rota: window.location.pathname,
-    url: window.location.href,
-    origem: document.referrer || undefined,
-    user_agent: navigator.userAgent,
-    idioma: navigator.language,
-    viewport: `${window.innerWidth}x${window.innerHeight}`,
-    horario_cliente: new Date().toISOString(),
     ...event.details,
   }
 
@@ -800,7 +789,7 @@ export async function getActivityLogs(params: ActivityLogQuery = {}) {
           ? log.details
           : JSON.stringify(log.details ?? {}, null, 2),
       resultado:
-        log.result === "erro" ? ("erro" as const) : ("sucesso" as const),
+        log.result === "informativo" ? ("informativo" as const) : log.result === "erro" ? ("erro" as const) : ("sucesso" as const),
       correlacaoId: log.correlation_id,
       metodoHttp: log.http_method,
       rota: log.route,
@@ -817,4 +806,19 @@ export async function getActivityLogs(params: ActivityLogQuery = {}) {
       totalPages: response.total_pages,
     },
   }
+}
+
+export type ActivityLogIntegrity = {
+  status: "valido" | "divergente" | "sem_eventos_encadeados"
+  verified_events: number
+  legacy_events: number
+  mismatches: number
+  requested_limit: number
+  scanned_events: number
+  coverage: "completa_desde_ativacao" | "janela_recente"
+  first_sequence: number | null
+}
+
+export function verifyActivityLogIntegrity(limit = 1000) {
+  return request<ActivityLogIntegrity>(`/api/audit/integrity?limit=${limit}`)
 }

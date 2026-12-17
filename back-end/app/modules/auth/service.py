@@ -119,7 +119,7 @@ class Cav4SessionService:
         await self.repository.replace_session(
             user=user, session_id=session_id, profile_data=profile_data, expires_at=expires_at
         )
-        self.repository.add_authorization_log(
+        await self.repository.add_authorization_log(
             user_id=user.user_id,
             session_id=session_id,
             details={

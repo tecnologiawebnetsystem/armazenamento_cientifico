@@ -8,7 +8,7 @@ from typing import Any
 # from typing import Awaitable, Callable; from uuid import uuid4
 
 AUDIT_ACTIONS = frozenset({"login", "logout", "visualizacao", "criacao", "alteracao", "exclusao", "consulta", "exportacao", "download", "permissao_negada", "erro"})
-SENSITIVE_KEYS = {"password", "senha", "token", "secret", "authorization", "cookie", "access_token", "refresh_token"}
+SENSITIVE_KEYS = {"password", "senha", "token", "secret", "authorization", "cookie", "access_token", "refresh_token", "email", "e-mail", "cpf", "documento", "telefone", "phone"}
 
 
 def mask_sensitive(value: Any) -> Any:

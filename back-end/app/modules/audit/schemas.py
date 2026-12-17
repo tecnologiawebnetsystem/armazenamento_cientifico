@@ -14,10 +14,11 @@ class ActivityLogPage(BaseModel):
 class ActivityLogIn(BaseModel):
     action: str = Field(min_length=1, max_length=100)
     entity: str = Field(default="interface", min_length=1, max_length=100)
-    entity_id: str | None = Field(default=None, max_length=100)
+    entity_id: str | None = Field(default=None, max_length=200)
     details: dict[str, object] = Field(default_factory=dict)
     result: str = Field(default="sucesso", max_length=30)
     project_id: str | None = Field(default=None, max_length=36)
+    model_config = {"extra": "forbid"}
 
 
 class ActivityLogOut(BaseModel):

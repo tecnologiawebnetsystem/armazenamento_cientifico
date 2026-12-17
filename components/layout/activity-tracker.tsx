@@ -11,7 +11,6 @@ function reportAuditFailure(error: unknown) {
   if (error instanceof ApiError && error.status === 404) return
   if (typeof window !== "undefined") {
     auditDisabledUntil = Date.now() + 30_000
-    console.warn("Auditoria pausada por 30 segundos após falha da API", error)
   }
 }
 
@@ -46,12 +45,8 @@ export function ActivityTracker() {
         entity_id: form.id || form.getAttribute("name") || undefined,
         details: {
           evento: "submit",
-          campos: Array.from(form.elements)
-            .filter((field): field is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement =>
-              field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement,
-            )
-            .map((field) => ({ nome: field.name || field.id, tipo: field.type, preenchido: Boolean(field.value) }))
-            .filter((field) => field.nome),
+          formulario: form.id || form.getAttribute("name") || "sem_identificador",
+          quantidade_campos: form.elements.length,
         },
       }).catch(() => undefined)
     }
@@ -62,11 +57,12 @@ export function ActivityTracker() {
       if (!anchor?.download && !anchor?.href) return
       const href = anchor.href
       if (anchor.download || /\.(pdf|csv|xlsx?|txt)(?:[?#]|$)/i.test(href)) {
+        const filename = anchor.download || new URL(href).pathname.split("/").pop() || "arquivo"
         void recordAuditEvent({
           action: "download",
           entity: "arquivo",
-          entity_id: anchor.download || href,
-          details: { nome: anchor.download || undefined, url: href, rota_origem: window.location.pathname },
+          entity_id: filename.slice(0, 36),
+          details: { nome: filename.slice(0, 120), rota_origem: window.location.pathname },
         }).catch(() => undefined)
       }
     }
@@ -77,7 +73,7 @@ export function ActivityTracker() {
         action: "erro_frontend",
         entity: "aplicacao",
         result: "erro",
-        details: { mensagem: event.message, arquivo: event.filename, linha: event.lineno, coluna: event.colno, rota: window.location.pathname },
+        details: { tipo_erro: event.error instanceof Error ? event.error.name : "Erro de interface", rota: window.location.pathname },
       }).catch(() => undefined)
     }
 
@@ -87,7 +83,7 @@ export function ActivityTracker() {
         action: "erro_frontend",
         entity: "aplicacao",
         result: "erro",
-        details: { mensagem: String(event.reason), rota: window.location.pathname, tipo: "unhandled_rejection" },
+        details: { tipo_erro: event.reason instanceof Error ? event.reason.name : "Falha assíncrona", rota: window.location.pathname, tipo: "unhandled_rejection" },
       }).catch(() => undefined)
     }
 

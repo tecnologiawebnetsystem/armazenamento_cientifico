@@ -10,3 +10,6 @@ class AuditService:
 
     async def list_logs(self, **filters):
         return await self.repository.list_page(**filters)
+
+    async def verify_integrity(self, limit: int = 1000):
+        return await self.repository.verify_integrity(limit=limit)
