@@ -242,7 +242,7 @@ function getFormFieldValue(value: unknown, fieldName: string) {
       const directValue = displayText(properties[targetKey])
       if (directValue) return directValue
     }
-    const fieldIdentifier = ["name", "key", "field", "fieldname", "variablename", "variable", "element"].find(
+    const fieldIdentifier = ["name", "key", "field", "fieldname", "variablename", "variable", "element", "label"].find(
       (key) => typeof properties[key] === "string" && normalizeFormFieldKey(properties[key] as string) === targetKey,
     )
     if (fieldIdentifier) {
