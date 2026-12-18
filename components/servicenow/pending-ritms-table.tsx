@@ -123,9 +123,9 @@ function isScientificAreaRequest(request: PendingServiceNowRitm) {
       : ""
   const normalizedCategory = category
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .trim()
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .toLocaleLowerCase("pt-BR")
 
   return normalizedCategory === "solicitacao area cientifica"
