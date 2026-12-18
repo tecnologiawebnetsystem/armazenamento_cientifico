@@ -13,6 +13,8 @@ import type { SessionUser } from "@/lib/types"
 
 type ProjectCreationWindowProps = {
   ritmNumber: string
+  initialSnowNumber: string
+  initialParentFolder: string
   idPrefix: string
   currentUser: SessionUser
   windowIndex: number
@@ -25,6 +27,8 @@ type ProjectCreationWindowProps = {
 
 export function ProjectCreationWindow({
   ritmNumber,
+  initialSnowNumber,
+  initialParentFolder,
   idPrefix,
   currentUser,
   windowIndex,
@@ -185,6 +189,8 @@ export function ProjectCreationWindow({
               currentUser={currentUser}
               compact
               idPrefix={idPrefix}
+              initialSnowNumber={initialSnowNumber}
+              initialParentFolder={initialParentFolder}
               onCancel={() => requestClose()}
               onCreated={() => requestClose(true)}
               onBusyChange={setIsBusy}

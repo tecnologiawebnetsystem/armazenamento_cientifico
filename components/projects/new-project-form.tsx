@@ -59,6 +59,8 @@ type NewProjectFormProps = {
   onDirtyChange?: (dirty: boolean) => void
   compact?: boolean
   idPrefix?: string
+  initialSnowNumber?: string
+  initialParentFolder?: string
 }
 
 export function NewProjectForm({
@@ -69,6 +71,8 @@ export function NewProjectForm({
   onDirtyChange,
   compact = false,
   idPrefix,
+  initialSnowNumber = "",
+  initialParentFolder = "",
 }: NewProjectFormProps) {
   const router = useRouter()
   const fieldId = (id: string) => idPrefix ? `${idPrefix}-${id}` : id
@@ -82,8 +86,8 @@ export function NewProjectForm({
   const [gestorProjeto, setGestorProjeto] = useState(
     currentUser.chaveCav4 ?? currentUser.userId ?? ""
   )
-  const [numeroTarefaSnow, setNumeroTarefaSnow] = useState("")
-  const [pastaMae, setPastaMae] = useState("")
+  const [numeroTarefaSnow, setNumeroTarefaSnow] = useState(initialSnowNumber)
+  const [pastaMae, setPastaMae] = useState(initialParentFolder)
   const [descricao, setDescricao] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
