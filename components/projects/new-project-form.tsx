@@ -332,6 +332,11 @@ export function NewProjectForm({
               <section className="flex flex-col gap-3" aria-labelledby={fieldId("project-identification-heading")}>
                 {compact ? <h3 id={fieldId("project-identification-heading")} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Identificação</h3> : null}
                 <Field>
+                  <FieldLabel htmlFor={fieldId("snow")}>Número da tarefa do Snow</FieldLabel>
+                  <Input id={fieldId("snow")} value={numeroTarefaSnow} onChange={(e) => { setNumeroTarefaSnow(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: TASK0041827" />
+                </Field>
+                <ResponsibleUserAutocomplete value={gestorProjeto} onChange={(value) => { setGestorProjeto(value); setHasUnsavedChanges(true) }} idPrefix={idPrefix} />
+                <Field>
                   <FieldLabel htmlFor={fieldId("nome")}>Área de Rede</FieldLabel>
                   <Input id={fieldId("nome")} value={nome} onChange={(e) => { setNome(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: Caracterização de Reservatórios" />
                 </Field>
@@ -367,14 +372,6 @@ export function NewProjectForm({
                     <Input id={fieldId("criadoEm")} type="date" value={criadoEm} onChange={(e) => { setCriadoEm(e.target.value); setHasUnsavedChanges(true) }} />
                   </Field>
                 </div>
-              </section>
-              <section className="flex flex-col gap-3 border-t border-border/60 pt-4" aria-labelledby={fieldId("project-governance-heading")}>
-                {compact ? <h3 id={fieldId("project-governance-heading")} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Governança e acesso</h3> : null}
-                <ResponsibleUserAutocomplete value={gestorProjeto} onChange={(value) => { setGestorProjeto(value); setHasUnsavedChanges(true) }} idPrefix={idPrefix} />
-                <Field>
-                  <FieldLabel htmlFor={fieldId("snow")}>Número da tarefa do Snow</FieldLabel>
-                  <Input id={fieldId("snow")} value={numeroTarefaSnow} onChange={(e) => { setNumeroTarefaSnow(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: TASK0041827" />
-                </Field>
               </section>
               <section className="flex flex-col gap-3 border-t border-border/60 pt-4" aria-labelledby={fieldId("project-storage-heading")}>
                 {compact ? <h3 id={fieldId("project-storage-heading")} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Armazenamento</h3> : null}
