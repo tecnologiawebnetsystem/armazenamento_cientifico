@@ -21,7 +21,12 @@ import { useSession } from "@/hooks/use-session"
 type SavedRitmTab = { id: string; ritmNumber: string }
 type SavedRitmTabState = { tabs: SavedRitmTab[]; activeId: string }
 type RequestTab = { id: string; request: PendingServiceNowRitm }
-type ProjectCreationWindowState = { ritmNumber: string; minimized: boolean }
+type ProjectCreationWindowState = {
+  ritmNumber: string
+  initialSnowNumber: string
+  initialParentFolder: string
+  minimized: boolean
+}
 
 const ritmTabsStorageKey = "sigac:servicenow:open-ritm-tabs:v1"
 
@@ -168,6 +173,11 @@ function parseFormFields(value: unknown): FormField[] {
   return fields
 }
 
+function getDfsParentFolder(fields: FormField[]) {
+  const pathField = fields.find((field) => /caminho\s+dfs/i.test(field.label))
+  return pathField && pathField.display !== "—" ? pathField.display.trim() : ""
+}
+
 const pendingRitmStatuses = [
   { value: "Canceled", label: "Cancelado" },
   { value: "Closed Complete", label: "Concluído" },
@@ -217,12 +227,17 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
   const [projectCreationWindows, setProjectCreationWindows] = useState<ProjectCreationWindowState[]>([])
   const [filter, setFilter] = useState("")
 
-  function openProjectCreation(ritmNumber: string) {
+  function openProjectCreation(ritmNumber: string, parentFolder: string) {
     const normalizedRitmNumber = ritmNumber.trim().toUpperCase()
     if (!normalizedRitmNumber || normalizedRitmNumber === "—") return
     setProjectCreationWindows((current) => {
       const existingWindow = current.find((item) => item.ritmNumber === normalizedRitmNumber)
-      if (!existingWindow) return [...current, { ritmNumber: normalizedRitmNumber, minimized: false }]
+      if (!existingWindow) return [...current, {
+        ritmNumber: normalizedRitmNumber,
+        initialSnowNumber: normalizedRitmNumber,
+        initialParentFolder: parentFolder,
+        minimized: false,
+      }]
       return [
         ...current.filter((item) => item.ritmNumber !== normalizedRitmNumber),
         { ...existingWindow, minimized: false },
@@ -414,7 +429,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
               ritmNumber={displayValue(selectedRequest.IDENTIFICADOR_PAI).trim().toUpperCase()}
             />
           </div>
-          {canCreateProject ? <Button type="button" onClick={() => openProjectCreation(displayValue(selectedRequest?.IDENTIFICADOR_PAI))} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
+          {canCreateProject ? <Button type="button" onClick={() => openProjectCreation(displayValue(selectedRequest.IDENTIFICADOR_PAI), getDfsParentFolder(selectedFormFields))} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
         </div>
         {selectedFormFields.length > 0 ? <div className="overflow-hidden rounded-xl border border-petrobras-green/15 bg-background shadow-sm">
           <Table className="table-fixed text-xs [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal [&_td]:text-xs">
@@ -523,6 +538,8 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
         <ProjectCreationWindow
           key={projectWindow.ritmNumber}
           ritmNumber={projectWindow.ritmNumber}
+          initialSnowNumber={projectWindow.initialSnowNumber}
+          initialParentFolder={projectWindow.initialParentFolder}
           idPrefix={`project-${projectWindow.ritmNumber.toLowerCase()}`}
           currentUser={user}
           windowIndex={index}
