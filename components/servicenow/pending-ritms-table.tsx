@@ -114,6 +114,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }
 
+function isScientificAreaRequest(request: PendingServiceNowRitm) {
+  const categoryValue = request.cat_operacional_n3
+  const category = typeof categoryValue === "string"
+    ? categoryValue
+    : isRecord(categoryValue)
+      ? [categoryValue.display_value, categoryValue.displayValue, categoryValue.display, categoryValue.value].find((value): value is string => typeof value === "string") ?? ""
+      : ""
+  const normalizedCategory = category
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLocaleLowerCase("pt-BR")
+
+  return normalizedCategory === "solicitacao area cientifica"
+}
+
 function formatFormValue(value: unknown) {
   if (value === null || value === undefined || value === "") return "—"
   if (typeof value === "string") return value
@@ -429,7 +446,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
               ritmNumber={displayValue(selectedRequest.IDENTIFICADOR_PAI).trim().toUpperCase()}
             />
           </div>
-          {canCreateProject ? <Button type="button" onClick={() => openProjectCreation(displayValue(selectedRequest.IDENTIFICADOR_PAI), getDfsParentFolder(selectedFormFields))} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
+          {canCreateProject && isScientificAreaRequest(selectedRequest) ? <Button type="button" onClick={() => openProjectCreation(displayValue(selectedRequest.IDENTIFICADOR_PAI), getDfsParentFolder(selectedFormFields))} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
         </div>
         {selectedFormFields.length > 0 ? <div className="overflow-hidden rounded-xl border border-petrobras-green/15 bg-background shadow-sm">
           <Table className="table-fixed text-xs [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal [&_td]:text-xs">
