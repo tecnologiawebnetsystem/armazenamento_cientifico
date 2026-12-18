@@ -25,6 +25,7 @@ type ProjectCreationWindowState = {
   ritmNumber: string
   initialSnowNumber: string
   initialParentFolder: string
+  initialResponsibleId: string
   minimized: boolean
 }
 
@@ -114,6 +115,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }
 
+function normalizeFormFieldKey(key: string) {
+  return key.toLocaleLowerCase("en-US").replace(/[^a-z0-9]/g, "")
+}
+
 function isScientificAreaRequest(request: PendingServiceNowRitm) {
   const categoryValue = request.cat_operacional_n3
   const category = typeof categoryValue === "string"
@@ -190,9 +195,79 @@ function parseFormFields(value: unknown): FormField[] {
   return fields
 }
 
+function getFormFieldValue(value: unknown, fieldName: string) {
+  let parsedValue = value
+  for (let depth = 0; depth < 3 && typeof parsedValue === "string"; depth += 1) {
+    try {
+      parsedValue = JSON.parse(parsedValue)
+    } catch {
+      return ""
+    }
+  }
+
+  const targetKey = normalizeFormFieldKey(fieldName)
+  const visited = new WeakSet<object>()
+
+  function displayText(candidate: unknown): string {
+    if (typeof candidate === "string" || typeof candidate === "number") return String(candidate).trim()
+    if (!isRecord(candidate)) return ""
+    const properties = Object.fromEntries(Object.entries(candidate).map(([key, item]) => [normalizeFormFieldKey(key), item]))
+    for (const key of ["displayvalue", "display", "value", "rawvalue", "text"]) {
+      const text = displayText(properties[key])
+      if (text) return text
+    }
+    return ""
+  }
+
+  function find(item: unknown): string {
+    if (typeof item === "string") {
+      try {
+        return find(JSON.parse(item))
+      } catch {
+        return ""
+      }
+    }
+    if (Array.isArray(item)) {
+      for (const entry of item) {
+        const result = find(entry)
+        if (result) return result
+      }
+      return ""
+    }
+    if (!isRecord(item) || visited.has(item)) return ""
+    visited.add(item)
+
+    const properties = Object.fromEntries(Object.entries(item).map(([key, entry]) => [normalizeFormFieldKey(key), entry]))
+    if (Object.hasOwn(properties, targetKey)) {
+      const directValue = displayText(properties[targetKey])
+      if (directValue) return directValue
+    }
+    const fieldIdentifier = ["name", "key", "field", "fieldname", "variablename", "variable", "element"].find(
+      (key) => typeof properties[key] === "string" && normalizeFormFieldKey(properties[key] as string) === targetKey,
+    )
+    if (fieldIdentifier) {
+      const fieldValue = displayText(properties.displayvalue ?? properties.display ?? properties.value ?? properties.rawvalue)
+      if (fieldValue) return fieldValue
+    }
+    for (const entry of Object.values(item)) {
+      const result = find(entry)
+      if (result) return result
+    }
+    return ""
+  }
+
+  return find(parsedValue)
+}
+
 function getDfsParentFolder(fields: FormField[]) {
-  const pathField = fields.find((field) => /caminho\s+dfs/i.test(field.label))
-  return pathField && pathField.display !== "—" ? pathField.display.trim() : ""
+  const dfsFields = fields.filter((field) => {
+    const value = field.display.trim()
+    const isYesNoAnswer = /^(?:yes|no|sim|não|nao|true|false)$/i.test(value)
+    return /caminho\s+dfs/i.test(field.label) && value !== "—" && !isYesNoAnswer
+  })
+  const pathField = dfsFields.find((field) => /por favor,?\s+forne[cç]a|inform(?:e|ar)|indique/i.test(field.label))
+    ?? dfsFields.find((field) => !/[?¿]$/.test(field.label.trim()) && !/\bpossui[r]?\b/i.test(field.label))
+  return pathField?.display.trim() ?? ""
 }
 
 const pendingRitmStatuses = [
@@ -244,7 +319,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
   const [projectCreationWindows, setProjectCreationWindows] = useState<ProjectCreationWindowState[]>([])
   const [filter, setFilter] = useState("")
 
-  function openProjectCreation(ritmNumber: string, parentFolder: string) {
+  function openProjectCreation(ritmNumber: string, parentFolder: string, responsibleId: string) {
     const normalizedRitmNumber = ritmNumber.trim().toUpperCase()
     if (!normalizedRitmNumber || normalizedRitmNumber === "—") return
     setProjectCreationWindows((current) => {
@@ -253,6 +328,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
         ritmNumber: normalizedRitmNumber,
         initialSnowNumber: normalizedRitmNumber,
         initialParentFolder: parentFolder,
+        initialResponsibleId: responsibleId,
         minimized: false,
       }]
       return [
@@ -446,7 +522,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
               ritmNumber={displayValue(selectedRequest.IDENTIFICADOR_PAI).trim().toUpperCase()}
             />
           </div>
-          {canCreateProject && isScientificAreaRequest(selectedRequest) ? <Button type="button" onClick={() => openProjectCreation(displayValue(selectedRequest.IDENTIFICADOR_PAI), getDfsParentFolder(selectedFormFields))} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
+          {canCreateProject && isScientificAreaRequest(selectedRequest) ? <Button type="button" onClick={() => openProjectCreation(displayValue(selectedRequest.IDENTIFICADOR_PAI), getDfsParentFolder(selectedFormFields), getFormFieldValue(selectedRequest.dados_formulario, "chave_contato"))} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
         </div>
         {selectedFormFields.length > 0 ? <div className="overflow-hidden rounded-xl border border-petrobras-green/15 bg-background shadow-sm">
           <Table className="table-fixed text-xs [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal [&_td]:text-xs">
@@ -556,8 +632,9 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
           key={projectWindow.ritmNumber}
           ritmNumber={projectWindow.ritmNumber}
           initialSnowNumber={projectWindow.initialSnowNumber}
-          initialParentFolder={projectWindow.initialParentFolder}
-          idPrefix={`project-${projectWindow.ritmNumber.toLowerCase()}`}
+  initialParentFolder={projectWindow.initialParentFolder}
+  initialResponsibleId={projectWindow.initialResponsibleId}
+  idPrefix={`project-${projectWindow.ritmNumber.toLowerCase()}`}
           currentUser={user}
           windowIndex={index}
           minimizedIndex={projectWindow.minimized ? projectCreationWindows.filter((item) => item.minimized).findIndex((item) => item.ritmNumber === projectWindow.ritmNumber) : -1}
