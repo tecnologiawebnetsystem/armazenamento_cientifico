@@ -47,6 +47,7 @@ export function PageHeader({ eyebrow, title, description, actions, className, im
               src={imageSrc}
               alt=""
               fill
+              loading="eager"
               sizes={imageLayout === "full" ? "100vw" : "(min-width: 1024px) 80vw, 100vw"}
               className={cn(
                 "opacity-85",
