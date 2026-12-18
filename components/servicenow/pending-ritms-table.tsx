@@ -260,11 +260,14 @@ function getFormFieldValue(value: unknown, fieldName: string) {
 }
 
 function getDfsParentFolder(fields: FormField[]) {
-  const dfsFields = fields.filter((field) => /caminho\s+dfs/i.test(field.label))
-  const pathField = dfsFields.find((field) => /por favor,?\s+forne[cç]a|informe|indique/i.test(field.label))
+  const dfsFields = fields.filter((field) => {
+    const value = field.display.trim()
+    const isYesNoAnswer = /^(?:yes|no|sim|não|nao|true|false)$/i.test(value)
+    return /caminho\s+dfs/i.test(field.label) && value !== "—" && !isYesNoAnswer
+  })
+  const pathField = dfsFields.find((field) => /por favor,?\s+forne[cç]a|inform(?:e|ar)|indique/i.test(field.label))
     ?? dfsFields.find((field) => !/[?¿]$/.test(field.label.trim()) && !/\bpossui[r]?\b/i.test(field.label))
-  const value = pathField?.display.trim()
-  return value && value !== "—" ? value : ""
+  return pathField?.display.trim() ?? ""
 }
 
 const pendingRitmStatuses = [
