@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { PendingServiceNowRitm, ServiceNowGateway } from "@/lib/servicenow"
+import { getFormFieldValue } from "@/lib/servicenow-form-field-value"
 import { getServiceNowStatusClasses, getServiceNowStatusTextClass } from "@/components/servicenow/status-colors"
 import { RitmPresence } from "@/components/servicenow/ritm-presence"
 import { ProjectCreationWindow } from "@/components/servicenow/project-creation-window"
@@ -115,10 +116,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }
 
-function normalizeFormFieldKey(key: string) {
-  return key.toLocaleLowerCase("en-US").replace(/[^a-z0-9]/g, "")
-}
-
 function isScientificAreaRequest(request: PendingServiceNowRitm) {
   const categoryValue = request.cat_operacional_n3
   const category = typeof categoryValue === "string"
@@ -193,70 +190,6 @@ function parseFormFields(value: unknown): FormField[] {
 
   collectFields(parsedValue)
   return fields
-}
-
-function getFormFieldValue(value: unknown, fieldName: string) {
-  let parsedValue = value
-  for (let depth = 0; depth < 3 && typeof parsedValue === "string"; depth += 1) {
-    try {
-      parsedValue = JSON.parse(parsedValue)
-    } catch {
-      return ""
-    }
-  }
-
-  const targetKey = normalizeFormFieldKey(fieldName)
-  const visited = new WeakSet<object>()
-
-  function displayText(candidate: unknown): string {
-    if (typeof candidate === "string" || typeof candidate === "number") return String(candidate).trim()
-    if (!isRecord(candidate)) return ""
-    const properties = Object.fromEntries(Object.entries(candidate).map(([key, item]) => [normalizeFormFieldKey(key), item]))
-    for (const key of ["displayvalue", "display", "value", "rawvalue", "text"]) {
-      const text = displayText(properties[key])
-      if (text) return text
-    }
-    return ""
-  }
-
-  function find(item: unknown): string {
-    if (typeof item === "string") {
-      try {
-        return find(JSON.parse(item))
-      } catch {
-        return ""
-      }
-    }
-    if (Array.isArray(item)) {
-      for (const entry of item) {
-        const result = find(entry)
-        if (result) return result
-      }
-      return ""
-    }
-    if (!isRecord(item) || visited.has(item)) return ""
-    visited.add(item)
-
-    const properties = Object.fromEntries(Object.entries(item).map(([key, entry]) => [normalizeFormFieldKey(key), entry]))
-    if (Object.hasOwn(properties, targetKey)) {
-      const directValue = displayText(properties[targetKey])
-      if (directValue) return directValue
-    }
-    const fieldIdentifier = ["name", "key", "field", "fieldname", "variablename", "variable", "element", "label"].find(
-      (key) => typeof properties[key] === "string" && normalizeFormFieldKey(properties[key] as string) === targetKey,
-    )
-    if (fieldIdentifier) {
-      const fieldValue = displayText(properties.displayvalue ?? properties.display ?? properties.value ?? properties.rawvalue)
-      if (fieldValue) return fieldValue
-    }
-    for (const entry of Object.values(item)) {
-      const result = find(entry)
-      if (result) return result
-    }
-    return ""
-  }
-
-  return find(parsedValue)
 }
 
 function getDfsParentFolder(fields: FormField[]) {
