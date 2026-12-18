@@ -62,6 +62,7 @@ type NewProjectFormProps = {
   initialSnowNumber?: string
   initialParentFolder?: string
   initialResponsibleId?: string
+  useSessionResponsibleFallback?: boolean
 }
 
 export function NewProjectForm({
@@ -75,6 +76,7 @@ export function NewProjectForm({
   initialSnowNumber = "",
   initialParentFolder = "",
   initialResponsibleId = "",
+  useSessionResponsibleFallback = true,
 }: NewProjectFormProps) {
   const router = useRouter()
   const fieldId = (id: string) => idPrefix ? `${idPrefix}-${id}` : id
@@ -86,7 +88,10 @@ export function NewProjectForm({
   )
   const [areaResponsavel, setAreaResponsavel] = useState("")
   const [gestorProjeto, setGestorProjeto] = useState(
-    initialResponsibleId || currentUser.chaveCav4 || currentUser.userId || ""
+    initialResponsibleId ||
+      (useSessionResponsibleFallback
+        ? currentUser.chaveCav4 || currentUser.userId || ""
+        : "")
   )
   const [numeroTarefaSnow, setNumeroTarefaSnow] = useState(initialSnowNumber)
   const [pastaMae, setPastaMae] = useState(initialParentFolder)
