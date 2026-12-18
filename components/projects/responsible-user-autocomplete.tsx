@@ -9,10 +9,12 @@ export function ResponsibleUserAutocomplete({
   value,
   onChange,
   idPrefix,
+  useSessionFallback = true,
 }: {
   value: string
   onChange: (value: string) => void
   idPrefix?: string
+  useSessionFallback?: boolean
 }) {
   const query = value.trim()
   const { data } = useSWR(
@@ -42,8 +44,9 @@ export function ResponsibleUserAutocomplete({
         ))}
       </datalist>
       <FieldDescription>
-        A chave pode vir da sua sessão ou do campo chave_contato do RITM. Você
-        pode apagá-la e buscar outra chave cadastrada.
+        {useSessionFallback
+          ? "A chave pode vir da sua sessão ou do campo chave_cliente do RITM. Você pode apagá-la e buscar outra chave cadastrada."
+          : "A chave é obtida do campo chave_cliente do RITM. Se não for encontrada, informe outra chave cadastrada."}
       </FieldDescription>
     </Field>
   )
