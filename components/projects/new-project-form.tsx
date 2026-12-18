@@ -346,7 +346,7 @@ export function NewProjectForm({
                   <FieldLabel htmlFor={fieldId("snow")}>Número da tarefa do Snow</FieldLabel>
                   <Input id={fieldId("snow")} value={numeroTarefaSnow} onChange={(e) => { setNumeroTarefaSnow(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: TASK0041827" />
                 </Field>
-                <ResponsibleUserAutocomplete value={gestorProjeto} onChange={(value) => { setGestorProjeto(value); setHasUnsavedChanges(true) }} idPrefix={idPrefix} />
+                <ResponsibleUserAutocomplete value={gestorProjeto} onChange={(value) => { setGestorProjeto(value); setHasUnsavedChanges(true) }} idPrefix={idPrefix} useSessionFallback={useSessionResponsibleFallback} />
                 <Field>
                   <FieldLabel htmlFor={fieldId("nome")}>Área de Rede</FieldLabel>
                   <Input id={fieldId("nome")} value={nome} onChange={(e) => { setNome(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: Caracterização de Reservatórios" />
