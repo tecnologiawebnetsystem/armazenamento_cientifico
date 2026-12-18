@@ -189,6 +189,7 @@ export function ProjectCreationWindow({
           <div className="flex min-h-0 flex-1 flex-col" hidden={isMinimized}>
             <NewProjectForm
               currentUser={currentUser}
+              useSessionResponsibleFallback={false}
               compact
               idPrefix={idPrefix}
               initialSnowNumber={initialSnowNumber}
