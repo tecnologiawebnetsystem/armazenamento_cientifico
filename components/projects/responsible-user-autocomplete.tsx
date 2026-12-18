@@ -42,8 +42,8 @@ export function ResponsibleUserAutocomplete({
         ))}
       </datalist>
       <FieldDescription>
-        A chave da sua sessão vem preenchida. Você pode apagá-la e buscar outra
-        chave cadastrada.
+        A chave pode vir da sua sessão ou do campo chave_contato do RITM. Você
+        pode apagá-la e buscar outra chave cadastrada.
       </FieldDescription>
     </Field>
   )

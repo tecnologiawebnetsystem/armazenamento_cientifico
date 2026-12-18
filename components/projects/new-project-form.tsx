@@ -61,6 +61,7 @@ type NewProjectFormProps = {
   idPrefix?: string
   initialSnowNumber?: string
   initialParentFolder?: string
+  initialResponsibleId?: string
 }
 
 export function NewProjectForm({
@@ -73,6 +74,7 @@ export function NewProjectForm({
   idPrefix,
   initialSnowNumber = "",
   initialParentFolder = "",
+  initialResponsibleId = "",
 }: NewProjectFormProps) {
   const router = useRouter()
   const fieldId = (id: string) => idPrefix ? `${idPrefix}-${id}` : id
@@ -84,7 +86,7 @@ export function NewProjectForm({
   )
   const [areaResponsavel, setAreaResponsavel] = useState("")
   const [gestorProjeto, setGestorProjeto] = useState(
-    currentUser.chaveCav4 ?? currentUser.userId ?? ""
+    initialResponsibleId || currentUser.chaveCav4 || currentUser.userId || ""
   )
   const [numeroTarefaSnow, setNumeroTarefaSnow] = useState(initialSnowNumber)
   const [pastaMae, setPastaMae] = useState(initialParentFolder)
