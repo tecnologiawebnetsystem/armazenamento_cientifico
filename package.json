@@ -10,7 +10,8 @@
     "lint": "oxlint --fix",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "node tests/e2e/smoke.mjs"
+    "test:e2e": "node tests/e2e/smoke.mjs",
+    "test:servicenow-form-fields": "node --experimental-strip-types --test tests/e2e/servicenow-form-field-value.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
