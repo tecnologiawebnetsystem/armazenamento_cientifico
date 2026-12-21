@@ -7,7 +7,9 @@ import {
   CheckCircle2Icon,
   FolderOpenIcon,
   Loader2Icon,
+  SearchIcon,
 } from "lucide-react"
+import { toast } from "sonner"
 import {
   Field,
   FieldDescription,
@@ -48,7 +50,10 @@ import {
   recordAuditEvent,
   syncFolders,
   syncProjectGroups,
+  queryServiceNowRitm,
 } from "@/lib/api-client"
+import { getFormFieldValue } from "@/lib/servicenow-form-field-value"
+import type { PendingServiceNowRitm } from "@/lib/servicenow"
 import type { SessionUser } from "@/lib/types"
 
 type NewProjectFormProps = {
@@ -96,6 +101,7 @@ export function NewProjectForm({
   const [numeroTarefaSnow, setNumeroTarefaSnow] = useState(initialSnowNumber)
   const [pastaMae, setPastaMae] = useState(initialParentFolder)
   const [descricao, setDescricao] = useState("")
+  const [isSearchingRitm, setIsSearchingRitm] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   const [operationAlert, setOperationAlert] = useState<{ title: string; description: string } | null>(null)
@@ -149,6 +155,43 @@ export function NewProjectForm({
       return
     }
     router.push(`/projetos/${syncSummary.projectId}`)
+  }
+
+  async function handleRitmLookup() {
+    const ritmNumber = numeroTarefaSnow.trim().toUpperCase()
+    if (!/^RITM\d{5,}$/.test(ritmNumber)) {
+      toast.error("Informe um RITM válido", { description: "Use o formato RITM0012345." })
+      return
+    }
+
+    setNumeroTarefaSnow(ritmNumber)
+    setIsSearchingRitm(true)
+    try {
+      const records: PendingServiceNowRitm[] = await queryServiceNowRitm(ritmNumber)
+      const record = records[0]
+      if (!record) {
+        toast.error("RITM não localizado", { description: "Confira o número e tente novamente." })
+        return
+      }
+
+      const formData = record.dados_formulario
+      const responsible = getFormFieldValue(formData, "opened_by") || getFormFieldValue(formData, "chave_cliente")
+      const parentFolder = getFormFieldValue(formData, "caminho_dfs") || getFormFieldValue(formData, "dfs_path")
+      const areaName = ["nome_area_rede", "nome_area", "nome_do_projeto", "project_name"]
+        .map((field) => getFormFieldValue(formData, field))
+        .find(Boolean)
+
+      if (responsible) setGestorProjeto(responsible)
+      if (parentFolder) setPastaMae(parentFolder)
+      if (areaName) setNome(areaName)
+      setHasUnsavedChanges(true)
+      toast.success("Dados do RITM carregados", { description: "Confira os campos preenchidos antes de criar a área." })
+    } catch (error) {
+      const description = error instanceof ApiError ? error.message : "Não foi possível consultar o ServiceNow. Tente novamente."
+      toast.error("Falha na consulta do RITM", { description })
+    } finally {
+      setIsSearchingRitm(false)
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -343,8 +386,21 @@ export function NewProjectForm({
               <section className="flex flex-col gap-3" aria-labelledby={fieldId("project-identification-heading")}>
                 {compact ? <h3 id={fieldId("project-identification-heading")} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Identificação</h3> : null}
                 <Field>
-                  <FieldLabel htmlFor={fieldId("snow")}>Número da tarefa do Snow</FieldLabel>
-                  <Input id={fieldId("snow")} value={numeroTarefaSnow} onChange={(e) => { setNumeroTarefaSnow(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: TASK0041827" />
+                  <FieldLabel htmlFor={fieldId("snow")}>Número do RITM</FieldLabel>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      id={fieldId("snow")}
+                      value={numeroTarefaSnow}
+                      onChange={(e) => { setNumeroTarefaSnow(e.target.value); setHasUnsavedChanges(true) }}
+                      placeholder="Ex.: RITM0012345"
+                      aria-describedby={fieldId("snow-help")}
+                    />
+                    <Button type="button" variant="outline" onClick={() => void handleRitmLookup()} disabled={isSearchingRitm || !numeroTarefaSnow.trim()} className="shrink-0 border-petrobras-green/30 text-petrobras-green hover:bg-petrobras-green/10">
+                      {isSearchingRitm ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <SearchIcon data-icon="inline-start" />}
+                      {isSearchingRitm ? "Consultando..." : "Buscar RITM"}
+                    </Button>
+                  </div>
+                  <FieldDescription id={fieldId("snow-help")}>A busca aceita identificadores RITM e preenche os dados encontrados na solicitação.</FieldDescription>
                 </Field>
                 <ResponsibleUserAutocomplete value={gestorProjeto} onChange={(value) => { setGestorProjeto(value); setHasUnsavedChanges(true) }} idPrefix={idPrefix} useSessionFallback={useSessionResponsibleFallback} />
                 <Field>
