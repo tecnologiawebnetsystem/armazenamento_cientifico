@@ -439,14 +439,16 @@ export function NewProjectForm({
                       onChange={(e) => { ritmInputRef.current = e.target.value.trim().toUpperCase(); setNumeroTarefaSnow(e.target.value); setHasUnsavedChanges(true) }}
                       placeholder="Ex.: RITM0012345"
                       required
-                      aria-describedby={fieldId("snow-help")}
+                      aria-describedby={!compact ? fieldId("snow-help") : undefined}
                     />
-                    <Button type="button" variant="outline" onClick={() => void handleRitmLookup()} disabled={isSearchingRitm || !numeroTarefaSnow.trim()} className="shrink-0 border-petrobras-green/30 text-petrobras-green hover:bg-petrobras-green/10">
-                      {isSearchingRitm ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <SearchIcon data-icon="inline-start" />}
-                      {isSearchingRitm ? "Consultando..." : "Buscar RITM"}
-                    </Button>
+                    {!compact ? (
+                      <Button type="button" variant="outline" onClick={() => void handleRitmLookup()} disabled={isSearchingRitm || !numeroTarefaSnow.trim()} className="shrink-0 border-petrobras-green/30 text-petrobras-green hover:bg-petrobras-green/10">
+                        {isSearchingRitm ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <SearchIcon data-icon="inline-start" />}
+                        {isSearchingRitm ? "Consultando..." : "Buscar RITM"}
+                      </Button>
+                    ) : null}
                   </div>
-                  <FieldDescription id={fieldId("snow-help")}>A busca aceita identificadores RITM e preenche os dados encontrados na solicitação.</FieldDescription>
+                  {!compact ? <FieldDescription id={fieldId("snow-help")}>A busca aceita identificadores RITM e preenche os dados encontrados na solicitação.</FieldDescription> : null}
                 </Field>
               </section>
               {ritmLookupStatus ? (
