@@ -70,6 +70,7 @@ type NewProjectFormProps = {
   initialSnowNumber?: string
   initialParentFolder?: string
   initialResponsibleId?: string
+  initialDescription?: string
   useSessionResponsibleFallback?: boolean
 }
 
@@ -84,6 +85,7 @@ export function NewProjectForm({
   initialSnowNumber = "",
   initialParentFolder = "",
   initialResponsibleId = "",
+  initialDescription = "",
   useSessionResponsibleFallback = true,
 }: NewProjectFormProps) {
   const router = useRouter()
@@ -104,7 +106,7 @@ export function NewProjectForm({
   const [numeroTarefaSnow, setNumeroTarefaSnow] = useState(initialSnowNumber)
   const ritmInputRef = useRef(initialSnowNumber.trim().toUpperCase())
   const [pastaMae, setPastaMae] = useState(initialParentFolder)
-  const [descricao, setDescricao] = useState("")
+  const [descricao, setDescricao] = useState(initialDescription)
   const [isSearchingRitm, setIsSearchingRitm] = useState(false)
   const [ritmLookupStatus, setRitmLookupStatus] = useState<"incompatible" | "not-found" | "error" | null>(null)
   const [verifiedRitmNumber, setVerifiedRitmNumber] = useState(initialSnowNumber.trim().toUpperCase() || null)
@@ -191,6 +193,7 @@ export function NewProjectForm({
       setGestorProjeto(useSessionResponsibleFallback ? currentUser.chaveCav4 || currentUser.userId || "" : "")
       setPastaMae("")
       setNome("")
+      setDescricao("")
       setHasUnsavedChanges(true)
     }
 
@@ -219,10 +222,12 @@ export function NewProjectForm({
       const areaName = ["nome_area_rede", "nome_area", "nome_do_projeto", "project_name"]
         .map((field) => getFormFieldValue(formData, field))
         .find(Boolean)
+      const actionDescription = getFormFieldValue(formData, "item_action")
 
       if (responsible) setGestorProjeto(responsible)
       if (parentFolder) setPastaMae(parentFolder)
       if (areaName) setNome(areaName)
+      if (actionDescription) setDescricao(actionDescription)
       setVerifiedRitmNumber(ritmNumber)
       setHasUnsavedChanges(true)
       toast.success("Dados do RITM carregados", { description: "Confira os campos preenchidos antes de criar a área." })

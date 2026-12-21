@@ -45,6 +45,8 @@ test("reads the item_action id from the ServiceNow RITM JSON object", () => {
 
   assert.equal(getFormFieldId(form, "item_action"), "solicitacao_area_cientifica")
   assert.equal(getFormFieldId(JSON.stringify(form), "item_action"), "solicitacao_area_cientifica")
+  assert.equal(getFormFieldValue(form, "item_action"), "Solicitacão Área Científica")
+  assert.equal(getFormFieldValue(JSON.stringify(form), "item_action"), "Solicitacão Área Científica")
 })
 
 test("reads the DFS path from the ServiceNow variable object shown in the RITM JSON", () => {
