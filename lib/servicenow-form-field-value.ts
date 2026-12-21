@@ -14,6 +14,10 @@ function displayText(candidate: unknown): string {
   if (!isRecord(candidate)) return ""
 
   const properties = Object.fromEntries(Object.entries(candidate).map(([key, value]) => [normalizeFormFieldKey(key), value]))
+  if (normalizeFormFieldKey(String(properties.classname ?? "")) === "sysuser") {
+    const id = displayText(properties.id)
+    if (id) return id
+  }
   for (const key of fieldValueKeys) {
     const text = displayText(properties[key])
     if (text) return text
