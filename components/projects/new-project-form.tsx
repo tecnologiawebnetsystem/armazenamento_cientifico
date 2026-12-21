@@ -498,34 +498,38 @@ export function NewProjectForm({
                     aria-required="true"
                     placeholder="Busque um RITM para carregar a área"
                   />
-                  <FieldDescription>
-                    {areaResponsavel && areaResponsavelId
-                      ? ""
-                      : areaResponsavel
+                  {!(areaResponsavel && areaResponsavelId) ? (
+                    <FieldDescription>
+                      {areaResponsavel
                         ? "O RITM trouxe o nome da área, mas não seu identificador estável. Verifique o RITM."
                         : "A área será preenchida pelo RITM."}
-                  </FieldDescription>
+                    </FieldDescription>
+                  ) : null}
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor={fieldId("codigo")}>Código ou identificador único</FieldLabel>
-                    <Input
+                    <output
                       id={fieldId("codigo")}
-                      value={codePreview?.codigo ?? ""}
-                      readOnly
-                      placeholder={isCodePreviewLoading ? "Calculando..." : codePreviewError ? "Será gerado ao salvar" : "Aguardando área do RITM"}
-                    />
-                    <FieldDescription>
-                      {codePreviewError
-                        ? "A prévia está indisponível; o identificador será gerado ao salvar."
-                        : "Prévia do próximo identificador. O código definitivo é reservado ao salvar."}
-                    </FieldDescription>
+                      aria-live="polite"
+                      className="flex h-8 w-full min-w-0 items-center rounded-lg border border-input bg-transparent px-2.5 py-1 text-base text-foreground md:text-sm dark:bg-input/30"
+                    >
+                      {codePreview?.codigo ?? (isCodePreviewLoading ? "Calculando..." : codePreviewError ? "Será gerado ao salvar" : "Aguardando área do RITM")}
+                    </output>
+                    {codePreviewError ? (
+                      <FieldDescription>
+                        A prévia está indisponível; o identificador será gerado ao salvar.
+                      </FieldDescription>
+                    ) : null}
                   </Field>
                   <Field>
                     <FieldLabel htmlFor={fieldId("criadoEm")}>Data de criação</FieldLabel>
                     <Input id={fieldId("criadoEm")} type="date" value={criadoEm} onChange={(e) => { setCriadoEm(e.target.value); setHasUnsavedChanges(true) }} required />
                   </Field>
                 </div>
+                <FieldDescription className="md:whitespace-nowrap">
+                  Prévia do próximo identificador; o código definitivo é reservado ao salvar.
+                </FieldDescription>
               </section>
                 <section className="flex flex-col gap-3 border-t border-border/60 pt-4" aria-labelledby={fieldId("project-storage-heading")}>
                   {compact ? <h3 id={fieldId("project-storage-heading")} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Armazenamento</h3> : null}
