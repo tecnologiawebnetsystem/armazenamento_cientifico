@@ -490,7 +490,7 @@ export function NewProjectForm({
                   <Input id={fieldId("nome")} value={nome} onChange={(e) => { setNome(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: Caracterização de Reservatórios" required />
                 </Field>
                 <Field className="rounded-xl border border-petrobras-green/35 bg-gradient-to-br from-petrobras-green/10 to-petrobras-yellow/10 p-3 shadow-sm shadow-petrobras-green/10 sm:p-4">
-                  <FieldLabel htmlFor={fieldId("area")} className="font-semibold text-petrobras-green">Área responsável · ServiceNow</FieldLabel>
+                  <FieldLabel htmlFor={fieldId("area")} className="font-semibold text-petrobras-green">Área responsável</FieldLabel>
                   <Input
                     id={fieldId("area")}
                     value={areaResponsavel}
@@ -501,8 +501,8 @@ export function NewProjectForm({
                   {!(areaResponsavel && areaResponsavelId) ? (
                     <FieldDescription>
                       {areaResponsavel
-                        ? "O JSON trouxe o nome da área, mas não seu identificador estável. Verifique o RITM."
-                        : "A área será preenchida pelo campo CB_QUAL_AREA_DE_NEGOCIO ao consultar o RITM."}
+                        ? "O RITM trouxe o nome da área, mas não seu identificador estável. Verifique o RITM."
+                        : "A área será preenchida pelo RITM."}
                     </FieldDescription>
                   ) : null}
                 </Field>

@@ -45,8 +45,8 @@ export function ResponsibleUserAutocomplete({
       </datalist>
       <FieldDescription>
         {useSessionFallback
-          ? "A chave pode vir da sua sessão ou do campo chave_cliente do RITM. Você pode apagá-la e buscar outra chave cadastrada."
-          : "A chave é obtida do campo chave_cliente do RITM. Se não for encontrada, informe outra chave cadastrada."}
+          ? "A chave pode vir da sua sessão ou obtida pelo RITM. Você pode apagá-la e buscar outra chave cadastrada."
+          : "A chave é obtida pelo RITM. Se não for encontrada, informe outra chave cadastrada."}
       </FieldDescription>
     </Field>
   )
