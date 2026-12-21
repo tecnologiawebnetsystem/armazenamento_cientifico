@@ -41,10 +41,13 @@ class Project(Base):
 
 class ServiceNowAreaSequence(Base):
     __tablename__ = "servicenow_area_sequences"
+    __table_args__ = (
+        UniqueConstraint("prefix", name="uq_servicenow_area_sequences_prefix"),
+    )
 
     area_key: Mapped[str] = mapped_column(String(160), primary_key=True)
     area_name: Mapped[str] = mapped_column(String(160), nullable=False)
-    prefix: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    prefix: Mapped[str] = mapped_column(String(20), nullable=False)
     next_number: Mapped[int] = mapped_column(default=1, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
