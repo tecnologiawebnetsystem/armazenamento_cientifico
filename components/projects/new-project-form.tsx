@@ -518,7 +518,7 @@ export function NewProjectForm({
                     <FieldDescription>
                       {codePreviewError
                         ? "A prévia está indisponível; o identificador será gerado ao salvar."
-                        : "Prévia do próximo identificador; o código definitivo é reservado ao salvar."}
+                        : "Prévia do próximo identificador. O código definitivo é reservado ao salvar."}
                     </FieldDescription>
                   </Field>
                   <Field>
