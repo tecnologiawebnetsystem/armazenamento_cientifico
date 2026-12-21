@@ -16,6 +16,7 @@ type ProjectCreationWindowProps = {
   initialSnowNumber: string
   initialParentFolder: string
   initialResponsibleId: string
+  initialDescription: string
   idPrefix: string
   currentUser: SessionUser
   windowIndex: number
@@ -31,6 +32,7 @@ export function ProjectCreationWindow({
   initialSnowNumber,
   initialParentFolder,
   initialResponsibleId,
+  initialDescription,
   idPrefix,
   currentUser,
   windowIndex,
@@ -195,6 +197,7 @@ export function ProjectCreationWindow({
               initialSnowNumber={initialSnowNumber}
               initialParentFolder={initialParentFolder}
               initialResponsibleId={initialResponsibleId}
+              initialDescription={initialDescription}
               onCancel={() => requestClose()}
               onCreated={() => requestClose(true)}
               onBusyChange={setIsBusy}
