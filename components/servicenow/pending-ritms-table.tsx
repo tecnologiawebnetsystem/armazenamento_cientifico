@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { PendingServiceNowRitm, ServiceNowGateway } from "@/lib/servicenow"
-import { getFormFieldValue } from "@/lib/servicenow-form-field-value"
+import { getFormFieldId, getFormFieldValue } from "@/lib/servicenow-form-field-value"
 import { isScientificAreaRequestId } from "@/lib/servicenow-ritm-validation"
 import { getServiceNowStatusClasses, getServiceNowStatusTextClass } from "@/components/servicenow/status-colors"
 import { RitmPresence } from "@/components/servicenow/ritm-presence"
@@ -440,7 +440,7 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
               ritmNumber={displayValue(selectedRequest.IDENTIFICADOR_PAI).trim().toUpperCase()}
             />
           </div>
-          {canCreateProject && isScientificAreaRequestId(selectedRequest.id) ? <Button type="button" onClick={() => openProjectCreation(displayValue(selectedRequest.IDENTIFICADOR_PAI), getFormFieldValue(selectedRequest.dados_formulario, "CB_FORNECA_CAMINHO_DFS") || getFormFieldValue(selectedRequest.dados_formulario, "caminho_dfs") || getFormFieldValue(selectedRequest.dados_formulario, "dfs_path") || getDfsParentFolder(selectedFormFields), getFormFieldValue(selectedRequest.dados_formulario, "opened_by") || getFormFieldValue(selectedRequest.dados_formulario, "chave_cliente"))} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
+          {canCreateProject && isScientificAreaRequestId(getFormFieldId(selectedRequest.dados_formulario, "item_action")) ? <Button type="button" onClick={() => openProjectCreation(displayValue(selectedRequest.IDENTIFICADOR_PAI), getFormFieldValue(selectedRequest.dados_formulario, "CB_FORNECA_CAMINHO_DFS") || getFormFieldValue(selectedRequest.dados_formulario, "caminho_dfs") || getFormFieldValue(selectedRequest.dados_formulario, "dfs_path") || getDfsParentFolder(selectedFormFields), getFormFieldValue(selectedRequest.dados_formulario, "opened_by") || getFormFieldValue(selectedRequest.dados_formulario, "chave_cliente"))} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
         </div>
         {selectedFormFields.length > 0 ? <div className="overflow-hidden rounded-xl border border-petrobras-green/15 bg-background shadow-sm">
           <Table className="table-fixed text-xs [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal [&_td]:text-xs">

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { getFormFieldValue } from "../../lib/servicenow-form-field-value.ts"
+import { getFormFieldId, getFormFieldValue } from "../../lib/servicenow-form-field-value.ts"
 
 test("reads a labeled ServiceNow form field", () => {
   const form = JSON.stringify([{ label: "chave_cliente", display: "BZ2R" }])
@@ -29,6 +29,22 @@ test("falls through an empty display value to field_value", () => {
 test("reads a nested direct variable with a value object", () => {
   const form = { variables: { chave_cliente: { display_value: "", value: "BZ2R" } } }
   assert.equal(getFormFieldValue(form, "chave_cliente"), "BZ2R")
+})
+
+test("reads the item_action id from the ServiceNow RITM JSON object", () => {
+  const form = {
+    item_action: {
+      label: "O que você deseja?",
+      valor: "0a0eeb9e87b83610c8a8a6840cbb3569",
+      display: "Solicitacão Área Científica",
+      class_name: "x_petro_itsm_item_action",
+      id: "solicitacao_area_cientifica",
+      is_collection: "Falso",
+    },
+  }
+
+  assert.equal(getFormFieldId(form, "item_action"), "solicitacao_area_cientifica")
+  assert.equal(getFormFieldId(JSON.stringify(form), "item_action"), "solicitacao_area_cientifica")
 })
 
 test("reads the DFS path from the ServiceNow variable object shown in the RITM JSON", () => {

@@ -55,7 +55,7 @@ import {
   syncProjectGroups,
   queryServiceNowRitm,
 } from "@/lib/api-client"
-import { getFormFieldValue } from "@/lib/servicenow-form-field-value"
+import { getFormFieldId, getFormFieldValue } from "@/lib/servicenow-form-field-value"
 import type { PendingServiceNowRitm } from "@/lib/servicenow"
 import type { SessionUser } from "@/lib/types"
 
@@ -188,7 +188,7 @@ export function NewProjectForm({
         return
       }
 
-      if (!isScientificAreaRequestId(record.id)) {
+      if (!isScientificAreaRequestId(getFormFieldId(record.dados_formulario, "item_action"))) {
         setIsRitmInvalid(true)
         return
       }
