@@ -509,12 +509,13 @@ export function NewProjectForm({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor={fieldId("codigo")}>Código ou identificador único</FieldLabel>
-                    <Input
+                    <output
                       id={fieldId("codigo")}
-                      value={codePreview?.codigo ?? ""}
-                      readOnly
-                      placeholder={isCodePreviewLoading ? "Calculando..." : codePreviewError ? "Será gerado ao salvar" : "Aguardando área do RITM"}
-                    />
+                      aria-live="polite"
+                      className="flex h-8 w-full min-w-0 items-center rounded-lg border border-input bg-transparent px-2.5 py-1 text-base text-foreground md:text-sm dark:bg-input/30"
+                    >
+                      {codePreview?.codigo ?? (isCodePreviewLoading ? "Calculando..." : codePreviewError ? "Será gerado ao salvar" : "Aguardando área do RITM")}
+                    </output>
                     {codePreviewError ? (
                       <FieldDescription>
                         A prévia está indisponível; o identificador será gerado ao salvar.
