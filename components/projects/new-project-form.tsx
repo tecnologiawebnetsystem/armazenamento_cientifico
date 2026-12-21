@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { PageHeader } from "@/components/shared/page-layout"
 import { useRouter } from "next/navigation"
 import {
@@ -11,7 +11,7 @@ import {
   SearchIcon,
 } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { hasCompleteNetworkAreaForm, isScientificAreaRequestId } from "@/lib/servicenow-ritm-validation"
+import { hasCompleteNetworkAreaForm, isRitmNumberVerified, isScientificAreaRequestId } from "@/lib/servicenow-ritm-validation"
 import { toast } from "sonner"
 import {
   Field,
@@ -102,10 +102,12 @@ export function NewProjectForm({
         : "")
   )
   const [numeroTarefaSnow, setNumeroTarefaSnow] = useState(initialSnowNumber)
+  const ritmInputRef = useRef(initialSnowNumber.trim().toUpperCase())
   const [pastaMae, setPastaMae] = useState(initialParentFolder)
   const [descricao, setDescricao] = useState("")
   const [isSearchingRitm, setIsSearchingRitm] = useState(false)
-  const [isRitmInvalid, setIsRitmInvalid] = useState(false)
+  const [ritmLookupStatus, setRitmLookupStatus] = useState<"incompatible" | "not-found" | "error" | null>(null)
+  const [verifiedRitmNumber, setVerifiedRitmNumber] = useState(initialSnowNumber.trim().toUpperCase() || null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   const [operationAlert, setOperationAlert] = useState<{ title: string; description: string } | null>(null)
@@ -117,7 +119,8 @@ export function NewProjectForm({
   } | null>(null)
 
   const isBusy = isSubmitting || isSyncingNetwork || syncSummary !== null
-  const canCreateProject = !isRitmInvalid && hasCompleteNetworkAreaForm([
+  const isCurrentRitmVerified = isRitmNumberVerified(numeroTarefaSnow, verifiedRitmNumber)
+  const canCreateProject = !ritmLookupStatus && !isSearchingRitm && isCurrentRitmVerified && hasCompleteNetworkAreaForm([
     numeroTarefaSnow,
     nome,
     codigo,
@@ -178,22 +181,38 @@ export function NewProjectForm({
       return
     }
 
+    ritmInputRef.current = ritmNumber
     setNumeroTarefaSnow(ritmNumber)
+    setVerifiedRitmNumber(null)
+    setRitmLookupStatus(null)
     setIsSearchingRitm(true)
+
+    function clearRitmPrefilledFields() {
+      setGestorProjeto(useSessionResponsibleFallback ? currentUser.chaveCav4 || currentUser.userId || "" : "")
+      setPastaMae("")
+      setNome("")
+      setHasUnsavedChanges(true)
+    }
+
+    clearRitmPrefilledFields()
+
     try {
       const records: PendingServiceNowRitm[] = await queryServiceNowRitm(ritmNumber)
+      if (ritmInputRef.current !== ritmNumber) return
+
       const record = records[0]
       if (!record) {
+        setRitmLookupStatus("not-found")
         toast.error("RITM não localizado", { description: "Confira o número e tente novamente." })
         return
       }
 
       if (!isScientificAreaRequestId(getFormFieldId(record.dados_formulario, "item_action"))) {
-        setIsRitmInvalid(true)
+        setRitmLookupStatus("incompatible")
         return
       }
 
-      setIsRitmInvalid(false)
+      clearRitmPrefilledFields()
       const formData = record.dados_formulario
       const responsible = getFormFieldValue(formData, "opened_by") || getFormFieldValue(formData, "chave_cliente")
       const parentFolder = getFormFieldValue(formData, "CB_FORNECA_CAMINHO_DFS") || getFormFieldValue(formData, "caminho_dfs") || getFormFieldValue(formData, "dfs_path")
@@ -204,9 +223,12 @@ export function NewProjectForm({
       if (responsible) setGestorProjeto(responsible)
       if (parentFolder) setPastaMae(parentFolder)
       if (areaName) setNome(areaName)
+      setVerifiedRitmNumber(ritmNumber)
       setHasUnsavedChanges(true)
       toast.success("Dados do RITM carregados", { description: "Confira os campos preenchidos antes de criar a área." })
     } catch (error) {
+      if (ritmInputRef.current !== ritmNumber) return
+      setRitmLookupStatus("error")
       const description = error instanceof ApiError ? error.message : "Não foi possível consultar o ServiceNow. Tente novamente."
       toast.error("Falha na consulta do RITM", { description })
     } finally {
@@ -219,9 +241,15 @@ export function NewProjectForm({
     if (!canCreateProject) {
       setOperationAlert({
         title: "Verifique os campos obrigatórios",
-        description: isRitmInvalid
+        description: ritmLookupStatus === "incompatible"
           ? "Esse RITM não é uma solicitação para abertura de uma nova área de rede."
-          : "Preencha todos os campos do formulário antes de criar a área de rede.",
+          : ritmLookupStatus === "not-found"
+            ? "Nenhuma solicitação foi encontrada para esse RITM. Confira o número e faça uma nova busca."
+            : ritmLookupStatus === "error"
+              ? "A consulta do RITM falhou. Tente buscar novamente antes de criar a área."
+              : !isCurrentRitmVerified
+                ? "Busque e valide o RITM atual antes de criar a área de rede."
+                : "Preencha todos os campos do formulário antes de criar a área de rede.",
       })
       return
     }
@@ -408,29 +436,37 @@ export function NewProjectForm({
                     <Input
                       id={fieldId("snow")}
                       value={numeroTarefaSnow}
-                      onChange={(e) => { setNumeroTarefaSnow(e.target.value); setHasUnsavedChanges(true) }}
+                      onChange={(e) => { ritmInputRef.current = e.target.value.trim().toUpperCase(); setNumeroTarefaSnow(e.target.value); setHasUnsavedChanges(true) }}
                       placeholder="Ex.: RITM0012345"
                       required
-                      aria-describedby={fieldId("snow-help")}
+                      aria-describedby={!compact ? fieldId("snow-help") : undefined}
                     />
-                    <Button type="button" variant="outline" onClick={() => void handleRitmLookup()} disabled={isSearchingRitm || !numeroTarefaSnow.trim()} className="shrink-0 border-petrobras-green/30 text-petrobras-green hover:bg-petrobras-green/10">
-                      {isSearchingRitm ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <SearchIcon data-icon="inline-start" />}
-                      {isSearchingRitm ? "Consultando..." : "Buscar RITM"}
-                    </Button>
+                    {!compact ? (
+                      <Button type="button" variant="outline" onClick={() => void handleRitmLookup()} disabled={isSearchingRitm || !numeroTarefaSnow.trim()} className="shrink-0 border-petrobras-green/30 text-petrobras-green hover:bg-petrobras-green/10">
+                        {isSearchingRitm ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <SearchIcon data-icon="inline-start" />}
+                        {isSearchingRitm ? "Consultando..." : "Buscar RITM"}
+                      </Button>
+                    ) : null}
                   </div>
-                  <FieldDescription id={fieldId("snow-help")}>A busca aceita identificadores RITM e preenche os dados encontrados na solicitação.</FieldDescription>
+                  {!compact ? <FieldDescription id={fieldId("snow-help")}>A busca aceita identificadores RITM e preenche os dados encontrados na solicitação.</FieldDescription> : null}
                 </Field>
               </section>
-              {isRitmInvalid ? (
+              {ritmLookupStatus ? (
                 <Alert variant="destructive">
                   <AlertTriangleIcon aria-hidden="true" />
-                  <AlertTitle>RITM incompatível</AlertTitle>
+                  <AlertTitle>
+                    {ritmLookupStatus === "incompatible" ? "RITM incompatível" : ritmLookupStatus === "not-found" ? "RITM não localizado" : "Falha na consulta do RITM"}
+                  </AlertTitle>
                   <AlertDescription>
-                    Esse RITM não é uma solicitação para abertura de uma nova área de rede. Os demais campos estão desativados. Informe outro RITM e faça uma nova busca.
+                    {ritmLookupStatus === "incompatible"
+                      ? "Esse RITM não é uma solicitação para abertura de uma nova área de rede. Os demais campos estão desativados. Informe outro RITM e faça uma nova busca."
+                      : ritmLookupStatus === "not-found"
+                        ? "Nenhuma solicitação foi encontrada para esse número. Confira o RITM e faça uma nova busca. Os dados da busca anterior foram removidos."
+                        : "Não foi possível consultar esse RITM. Os dados da busca anterior foram removidos; tente novamente."}
                   </AlertDescription>
                 </Alert>
               ) : null}
-              <fieldset disabled={isRitmInvalid} className="contents">
+              <fieldset disabled={Boolean(ritmLookupStatus) || isSearchingRitm} className="contents">
                 <legend className="sr-only">Dados da nova área de rede</legend>
                 <section className="flex flex-col gap-3" aria-label="Dados da área de rede">
                   <ResponsibleUserAutocomplete value={gestorProjeto} onChange={(value) => { setGestorProjeto(value); setHasUnsavedChanges(true) }} idPrefix={idPrefix} useSessionFallback={useSessionResponsibleFallback} />
