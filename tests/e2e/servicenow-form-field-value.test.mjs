@@ -7,6 +7,20 @@ test("reads a labeled ServiceNow form field", () => {
   assert.equal(getFormFieldValue(form, "chave_cliente"), "BZ2R")
 })
 
+test("uses the id of a sys_user reference instead of its display name", () => {
+  const form = {
+    opened_by: {
+      label: "Aberto por",
+      valor: "b21344531b82dc1095738770f54bcb6b",
+      display: "Paulo Vitor Soares de Carvalho",
+      class_name: "sys_user",
+      id: "BZ2R",
+      is_collection: "Falso",
+    },
+  }
+  assert.equal(getFormFieldValue(form, "opened_by"), "BZ2R")
+})
+
 test("falls through an empty display value to field_value", () => {
   const form = [{ fieldName: "chave_cliente", displayValue: "", field_value: "BZ2R" }]
   assert.equal(getFormFieldValue(form, "chave_cliente"), "BZ2R")
