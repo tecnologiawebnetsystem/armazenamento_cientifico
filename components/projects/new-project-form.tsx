@@ -500,10 +500,10 @@ export function NewProjectForm({
                   />
                   <FieldDescription>
                     {areaResponsavel && areaResponsavelId
-                      ? "Preenchida pelo campo CB_QUAL_AREA_DE_NEGOCIO no JSON do RITM."
+                      ? ""
                       : areaResponsavel
-                        ? "O JSON trouxe o nome da área, mas não seu identificador estável. Verifique o RITM."
-                        : "A área será preenchida pelo campo CB_QUAL_AREA_DE_NEGOCIO ao consultar o RITM."}
+                        ? "O RITM trouxe o nome da área, mas não seu identificador estável. Verifique o RITM."
+                        : "A área será preenchida pelo RITM."}
                   </FieldDescription>
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
