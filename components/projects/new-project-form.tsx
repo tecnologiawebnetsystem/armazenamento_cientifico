@@ -498,13 +498,13 @@ export function NewProjectForm({
                     aria-required="true"
                     placeholder="Busque um RITM para carregar a área"
                   />
-                  <FieldDescription>
-                    {areaResponsavel && areaResponsavelId
-                      ? "Preenchida pelo campo CB_QUAL_AREA_DE_NEGOCIO no JSON do RITM."
-                      : areaResponsavel
+                  {!(areaResponsavel && areaResponsavelId) ? (
+                    <FieldDescription>
+                      {areaResponsavel
                         ? "O JSON trouxe o nome da área, mas não seu identificador estável. Verifique o RITM."
                         : "A área será preenchida pelo campo CB_QUAL_AREA_DE_NEGOCIO ao consultar o RITM."}
-                  </FieldDescription>
+                    </FieldDescription>
+                  ) : null}
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field>
@@ -515,11 +515,11 @@ export function NewProjectForm({
                       readOnly
                       placeholder={isCodePreviewLoading ? "Calculando..." : codePreviewError ? "Será gerado ao salvar" : "Aguardando área do RITM"}
                     />
-                    <FieldDescription>
-                      {codePreviewError
-                        ? "A prévia está indisponível; o identificador será gerado ao salvar."
-                        : "Prévia do próximo identificador; o código definitivo é reservado ao salvar."}
-                    </FieldDescription>
+                    {codePreviewError ? (
+                      <FieldDescription>
+                        A prévia está indisponível; o identificador será gerado ao salvar.
+                      </FieldDescription>
+                    ) : null}
                   </Field>
                   <Field>
                     <FieldLabel htmlFor={fieldId("criadoEm")}>Data de criação</FieldLabel>
