@@ -176,7 +176,7 @@ export function NewProjectForm({
 
       const formData = record.dados_formulario
       const responsible = getFormFieldValue(formData, "opened_by") || getFormFieldValue(formData, "chave_cliente")
-      const parentFolder = getFormFieldValue(formData, "caminho_dfs") || getFormFieldValue(formData, "dfs_path")
+      const parentFolder = getFormFieldValue(formData, "CB_FORNECA_CAMINHO_DFS") || getFormFieldValue(formData, "caminho_dfs") || getFormFieldValue(formData, "dfs_path")
       const areaName = ["nome_area_rede", "nome_area", "nome_do_projeto", "project_name"]
         .map((field) => getFormFieldValue(formData, field))
         .find(Boolean)

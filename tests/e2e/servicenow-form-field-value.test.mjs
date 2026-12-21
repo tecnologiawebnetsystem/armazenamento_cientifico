@@ -31,6 +31,23 @@ test("reads a nested direct variable with a value object", () => {
   assert.equal(getFormFieldValue(form, "chave_cliente"), "BZ2R")
 })
 
+test("reads the DFS path from the ServiceNow variable object shown in the RITM JSON", () => {
+  const path = String.raw`\\dfs.petrobras.biz\cientifico\res\usuarios\bexp`
+  const form = {
+    CB_FORNECA_CAMINHO_DFS: {
+      label: "Por favor, forneça o caminho DFS:",
+      valor: path,
+      display: path,
+      class_name: "",
+      id: path,
+      is_collection: "Falso",
+    },
+  }
+
+  assert.equal(getFormFieldValue(form, "CB_FORNECA_CAMINHO_DFS"), path)
+  assert.equal(getFormFieldValue({ CB_FORNECA_CAMINHO_DFS: { valor: path } }, "CB_FORNECA_CAMINHO_DFS"), path)
+})
+
 test("does not confuse a different field with the requested key", () => {
   const form = [{ fieldName: "responsavel", fieldValue: "BZ2R" }]
   assert.equal(getFormFieldValue(form, "chave_cliente"), "")
