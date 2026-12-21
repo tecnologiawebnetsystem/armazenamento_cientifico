@@ -114,6 +114,7 @@ export interface ServiceNowTicketUpdateResult {
 }
 
 export type PendingServiceNowRitm = {
+  id?: unknown
   IDENTIFICADOR_PAI: string
   Status: string
   Atendente: unknown

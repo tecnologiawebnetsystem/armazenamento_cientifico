@@ -6,7 +6,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }
 
-const fieldValueKeys = ["displayvalue", "display", "fieldvalue", "answer", "answertext", "value", "rawvalue", "text"]
+const fieldValueKeys = ["displayvalue", "display", "fieldvalue", "answer", "answertext", "value", "valor", "rawvalue", "text"]
 const fieldNameKeys = ["name", "key", "field", "fieldname", "variablename", "variable", "element", "label", "question", "questionname", "internalname"]
 
 function displayText(candidate: unknown): string {
