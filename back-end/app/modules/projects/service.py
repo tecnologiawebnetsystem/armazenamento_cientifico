@@ -47,7 +47,7 @@ class ProjectService:
         area_key = area_key.strip().upper()
         area_name = area_name.strip()
         if not area_key or not area_name:
-            raise ValueError("A área responsável do ServiceNow não foi informada")
+            raise ValueError("A área responsável não foi informada")
         prefix, next_number = await self.repository.preview_area_code(
             area_key, area_name, self._area_prefix_candidates(area_key)
         )
@@ -91,7 +91,7 @@ class ProjectService:
         area_key = data.areaResponsavelId.strip().upper()
         area_name = data.areaResponsavel.strip()
         if not area_key or not area_name:
-            raise ValueError("A área responsável do ServiceNow não foi informada")
+            raise ValueError("A área responsável não foi informada")
         prefix, number = await self.repository.allocate_area_code(
             area_key, area_name, self._area_prefix_candidates(area_key)
         )

@@ -490,7 +490,7 @@ export function NewProjectForm({
                   <Input id={fieldId("nome")} value={nome} onChange={(e) => { setNome(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: Caracterização de Reservatórios" required />
                 </Field>
                 <Field className="rounded-xl border border-petrobras-green/35 bg-gradient-to-br from-petrobras-green/10 to-petrobras-yellow/10 p-3 shadow-sm shadow-petrobras-green/10 sm:p-4">
-                  <FieldLabel htmlFor={fieldId("area")} className="font-semibold text-petrobras-green">Área responsável · ServiceNow</FieldLabel>
+                  <FieldLabel htmlFor={fieldId("area")} className="font-semibold text-petrobras-green">Área responsável</FieldLabel>
                   <Input
                     id={fieldId("area")}
                     value={areaResponsavel}
