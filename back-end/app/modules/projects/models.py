@@ -39,6 +39,16 @@ class Project(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class ServiceNowAreaSequence(Base):
+    __tablename__ = "servicenow_area_sequences"
+
+    area_key: Mapped[str] = mapped_column(String(160), primary_key=True)
+    area_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    prefix: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    next_number: Mapped[int] = mapped_column(default=1, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class ProjectViewPresence(Base):
     __tablename__ = "project_view_presence"
     __table_args__ = (

@@ -1,3 +1,6 @@
+import hashlib
+import re
+import unicodedata
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -25,6 +28,30 @@ class ProjectService:
             for folder in audit_folder.replace(";", ",").split(",")
             if folder.strip()
         ]
+
+    @staticmethod
+    def _area_prefix_candidates(area_key: str) -> list[str]:
+        normalized = unicodedata.normalize("NFKD", area_key).encode("ascii", "ignore").decode()
+        normalized = re.sub(r"[^A-Za-z0-9]", "", normalized).upper() or "AREA"
+        max_prefix_length = 20
+        candidates = [
+            normalized[:length]
+            for length in range(min(3, len(normalized)), min(len(normalized), max_prefix_length) + 1)
+        ]
+        digest = hashlib.sha256(area_key.casefold().encode("utf-8")).hexdigest().upper()
+        stem = normalized[:12]
+        candidates.extend(f"{stem}{digest[:length]}" for length in range(3, 9))
+        return list(dict.fromkeys(candidates))
+
+    async def preview_project_code(self, area_key: str, area_name: str) -> str:
+        area_key = area_key.strip().upper()
+        area_name = area_name.strip()
+        if not area_key or not area_name:
+            raise ValueError("A área responsável do ServiceNow não foi informada")
+        prefix, next_number = await self.repository.preview_area_code(
+            area_key, area_name, self._area_prefix_candidates(area_key)
+        )
+        return f"{prefix}-{next_number:04d}"
 
     def _validate_parent_folder(self, parent_folder: str | None) -> None:
         if not self.audit_folders:
@@ -61,20 +88,21 @@ class ProjectService:
 
     async def create_project(self, data: ProjectCreate) -> Project:
         self._validate_parent_folder(data.pastaMae)
-        area = await self.repository.lock_active_area(data.areaResponsavel)
-        if not area:
-            raise ValueError("Área responsável inválida ou inativa")
-        generated_code = area.consume_code()
-        if data.codigo and data.codigo != generated_code:
-            raise ValueError("O código é gerado automaticamente pela área responsável")
+        area_key = data.areaResponsavelId.strip().upper()
+        area_name = data.areaResponsavel.strip()
+        if not area_key or not area_name:
+            raise ValueError("A área responsável do ServiceNow não foi informada")
+        prefix, number = await self.repository.allocate_area_code(
+            area_key, area_name, self._area_prefix_candidates(area_key)
+        )
+        generated_code = f"{prefix}-{number:04d}"
         await self.ensure_code_available(generated_code)
         now = datetime.now(UTC).replace(tzinfo=None)
-        area.updated_at = now
         project = Project(
             id=str(uuid4()),
             name=data.nome,
             code=generated_code,
-            responsible_area=data.areaResponsavel,
+            responsible_area=area_name,
             managers_ids=data.gestoresIds,
             description=data.descricao,
             status=data.status,

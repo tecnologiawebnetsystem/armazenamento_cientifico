@@ -399,10 +399,17 @@ export function searchResponsibleCandidates(search: string) {
   )
 }
 
+export function getProjectCodePreview(areaResponsavelId: string, areaResponsavel: string) {
+  return request<{ codigo: string }>("/api/projects/code-preview", {
+    method: "POST",
+    body: JSON.stringify({ areaResponsavelId, areaResponsavel }),
+  })
+}
+
 export function createProject(data: {
   nome: string
-  codigo?: string
   criadoEm: string
+  areaResponsavelId: string
   areaResponsavel: string
   gestoresIds: string[]
   numeroTarefaSnow: string

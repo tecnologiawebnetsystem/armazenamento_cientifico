@@ -17,6 +17,7 @@ from app.modules.projects.models import (
     ProjectGroup,
     ProjectMember,
     ProjectViewPresence,
+    ServiceNowAreaSequence,
 )
 from app.modules.users.models import Profile, User
 
@@ -182,6 +183,103 @@ class ProjectRepository:
                 )
             )
         )
+
+    async def _next_area_number(self, prefix: str, area_name: str) -> int | None:
+        sequence = await self.session.scalar(
+            select(ServiceNowAreaSequence.area_key).where(ServiceNowAreaSequence.prefix == prefix)
+        )
+        if sequence:
+            return None
+
+        project_rows = (
+            await self.session.execute(
+                select(Project.code, Project.responsible_area).where(
+                    Project.code.startswith(f"{prefix}-")
+                )
+            )
+        ).all()
+        if any(existing_area.casefold() != area_name.casefold() for _, existing_area in project_rows):
+            return None
+
+        numbers = [
+            int(code[len(prefix) + 1 :])
+            for code, _ in project_rows
+            if code[len(prefix) + 1 :].isdigit()
+        ]
+        return max(numbers, default=0) + 1
+
+    async def preview_area_code(
+        self, area_key: str, area_name: str, prefix_candidates: list[str]
+    ) -> tuple[str, int]:
+        sequence = await self.session.scalar(
+            select(ServiceNowAreaSequence).where(ServiceNowAreaSequence.area_key == area_key)
+        )
+        if sequence:
+            return sequence.prefix, sequence.next_number
+        for prefix in prefix_candidates:
+            next_number = await self._next_area_number(prefix, area_name)
+            if next_number is not None:
+                return prefix, next_number
+        raise ValueError("Não foi possível gerar um prefixo único para a área do ServiceNow")
+
+    async def allocate_area_code(
+        self, area_key: str, area_name: str, prefix_candidates: list[str]
+    ) -> tuple[str, int]:
+        for prefix in prefix_candidates:
+            sequence = await self.session.scalar(
+                select(ServiceNowAreaSequence)
+                .where(ServiceNowAreaSequence.area_key == area_key)
+                .with_for_update()
+            )
+            if sequence:
+                return await self._increment_area_sequence(sequence, area_name)
+            next_number = await self._next_area_number(prefix, area_name)
+            if next_number is None:
+                continue
+
+            sequence = ServiceNowAreaSequence(
+                area_key=area_key,
+                area_name=area_name,
+                prefix=prefix,
+                next_number=next_number,
+                updated_at=datetime.now(UTC).replace(tzinfo=None),
+            )
+            try:
+                async with self.session.begin_nested():
+                    self.session.add(sequence)
+                    await self.session.flush()
+            except IntegrityError:
+                sequence = await self.session.scalar(
+                    select(ServiceNowAreaSequence)
+                    .where(ServiceNowAreaSequence.area_key == area_key)
+                    .with_for_update()
+                )
+                if sequence:
+                    return await self._increment_area_sequence(sequence, area_name)
+                continue
+            return await self._increment_area_sequence(sequence, area_name)
+
+        raise ValueError("Não foi possível reservar um prefixo único para a área do ServiceNow")
+
+    async def _increment_area_sequence(
+        self, sequence: ServiceNowAreaSequence, area_name: str
+    ) -> tuple[str, int]:
+        sequence.updated_at = datetime.now(UTC).replace(tzinfo=None)
+        result = await self.session.execute(
+            update(ServiceNowAreaSequence)
+            .where(ServiceNowAreaSequence.area_key == sequence.area_key)
+            .values(
+                next_number=ServiceNowAreaSequence.next_number + 1,
+                area_name=area_name,
+                updated_at=sequence.updated_at,
+            )
+            .returning(ServiceNowAreaSequence.prefix, ServiceNowAreaSequence.next_number)
+        )
+        row = result.one_or_none()
+        if row is None:
+            raise ValueError("A sequência da área do ServiceNow não foi localizada")
+        prefix, next_number = row
+        return str(prefix), int(next_number) - 1
 
     async def lock_active_area(self, name: str) -> ResponsibleArea | None:
         return await self.session.scalar(

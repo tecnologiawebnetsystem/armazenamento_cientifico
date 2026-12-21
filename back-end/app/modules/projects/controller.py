@@ -23,6 +23,7 @@ from app.modules.projects.schemas import (
     FolderAccessEntryOut,
     FolderAccessOut,
     ProjectAccessGroupsOut,
+    ProjectCodePreviewRequest,
     ProjectCreate,
     ProjectGroupCatalogOut,
     ProjectMemberCandidateOut,
@@ -179,6 +180,22 @@ async def create_project(
         raise HTTPException(status_code=422, detail=str(error)) from error
     mark_audit(request, action="criar-projeto", entity="projeto", entity_id=project.id, project_id=project.id, details={"codigo": project.code, "nome": project.name, "grupos_acesso_iniciais": len(data.gruposAcesso)})
     return {"project": serialize_project(project)}
+
+
+@router.post("/code-preview", response_model=dict)
+async def preview_project_code(
+    data: ProjectCodePreviewRequest,
+    service: Annotated[ProjectService, Depends(get_service)],
+    user: CurrentUser,
+):
+    require_capability(user, "create")
+    try:
+        code = await service.preview_project_code(
+            data.areaResponsavelId, data.areaResponsavel
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {"codigo": code}
 
 
 @router.patch("/{project_id}", response_model=dict)

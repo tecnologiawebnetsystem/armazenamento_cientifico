@@ -39,10 +39,15 @@ class AccessGroupCreate(BaseModel):
     accessLevel: AccessLevel
 
 
+class ProjectCodePreviewRequest(BaseModel):
+    areaResponsavelId: str = Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9_-]+$")
+    areaResponsavel: str = Field(min_length=1, max_length=160)
+
+
 class ProjectCreate(BaseModel):
     nome: str = Field(min_length=2, max_length=200)
     gruposAcesso: list["AccessGroupCreate"] = Field(default_factory=list)
-    codigo: str | None = Field(default=None, max_length=50)
+    areaResponsavelId: str = Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9_-]+$")
     areaResponsavel: str = Field(min_length=1, max_length=160)
     gestoresIds: list[str] = Field(default_factory=list)
     descricao: str = ""
