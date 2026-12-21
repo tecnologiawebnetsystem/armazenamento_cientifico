@@ -29,6 +29,8 @@ type ProjectCreationWindowState = {
   initialParentFolder: string
   initialResponsibleId: string
   initialDescription: string
+  initialResponsibleArea: string
+  initialResponsibleAreaId: string
   minimized: boolean
 }
 
@@ -238,7 +240,14 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
   const [projectCreationWindows, setProjectCreationWindows] = useState<ProjectCreationWindowState[]>([])
   const [filter, setFilter] = useState("")
 
-  function openProjectCreation(ritmNumber: string, parentFolder: string, responsibleId: string, description: string) {
+  function openProjectCreation(
+    ritmNumber: string,
+    parentFolder: string,
+    responsibleId: string,
+    description: string,
+    responsibleArea: string,
+    responsibleAreaId: string,
+  ) {
     const normalizedRitmNumber = ritmNumber.trim().toUpperCase()
     if (!normalizedRitmNumber || normalizedRitmNumber === "—") return
     setProjectCreationWindows((current) => {
@@ -249,6 +258,8 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
         initialParentFolder: parentFolder,
         initialResponsibleId: responsibleId,
         initialDescription: description,
+        initialResponsibleArea: responsibleArea,
+        initialResponsibleAreaId: responsibleAreaId,
         minimized: false,
       }]
       return [
@@ -442,7 +453,14 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
               ritmNumber={displayValue(selectedRequest.IDENTIFICADOR_PAI).trim().toUpperCase()}
             />
           </div>
-          {canCreateProject && isScientificAreaRequestId(getFormFieldId(selectedRequest.dados_formulario, "item_action")) ? <Button type="button" onClick={() => openProjectCreation(displayValue(selectedRequest.IDENTIFICADOR_PAI), getFormFieldValue(selectedRequest.dados_formulario, "CB_FORNECA_CAMINHO_DFS") || getFormFieldValue(selectedRequest.dados_formulario, "caminho_dfs") || getFormFieldValue(selectedRequest.dados_formulario, "dfs_path") || getDfsParentFolder(selectedFormFields), getFormFieldValue(selectedRequest.dados_formulario, "opened_by") || getFormFieldValue(selectedRequest.dados_formulario, "chave_cliente"), getFormFieldValue(selectedRequest.dados_formulario, "item_action"))} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
+          {canCreateProject && isScientificAreaRequestId(getFormFieldId(selectedRequest.dados_formulario, "item_action")) ? <Button type="button" onClick={() => openProjectCreation(
+            displayValue(selectedRequest.IDENTIFICADOR_PAI),
+            getFormFieldValue(selectedRequest.dados_formulario, "CB_FORNECA_CAMINHO_DFS") || getFormFieldValue(selectedRequest.dados_formulario, "caminho_dfs") || getFormFieldValue(selectedRequest.dados_formulario, "dfs_path") || getDfsParentFolder(selectedFormFields),
+            getFormFieldValue(selectedRequest.dados_formulario, "opened_by") || getFormFieldValue(selectedRequest.dados_formulario, "chave_cliente"),
+            getFormFieldValue(selectedRequest.dados_formulario, "item_action"),
+            getFormFieldValue(selectedRequest.dados_formulario, "CB_QUAL_AREA_DE_NEGOCIO"),
+            getFormFieldId(selectedRequest.dados_formulario, "CB_QUAL_AREA_DE_NEGOCIO"),
+          )} className="shrink-0 gap-2 bg-petrobras-green text-primary-foreground shadow-sm hover:bg-petrobras-green/90"><FolderPlusIcon data-icon="inline-start" />Nova Área de Rede</Button> : null}
         </div>
         {selectedFormFields.length > 0 ? <div className="overflow-hidden rounded-xl border border-petrobras-green/15 bg-background shadow-sm">
           <Table className="table-fixed text-xs [&_th]:h-11 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_td]:px-4 [&_td]:py-3 [&_td]:whitespace-normal [&_td]:text-xs">
@@ -555,6 +573,8 @@ export function PendingRitmsTable({ requests, manualRequests = null, page, hasNe
           initialParentFolder={projectWindow.initialParentFolder}
           initialResponsibleId={projectWindow.initialResponsibleId}
           initialDescription={projectWindow.initialDescription}
+          initialResponsibleArea={projectWindow.initialResponsibleArea}
+          initialResponsibleAreaId={projectWindow.initialResponsibleAreaId}
           idPrefix={`project-${projectWindow.ritmNumber.toLowerCase()}`}
           currentUser={user}
           windowIndex={index}

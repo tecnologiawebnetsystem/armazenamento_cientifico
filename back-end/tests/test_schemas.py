@@ -18,17 +18,26 @@ def test_user_requires_valid_email():
 
 def test_project_rejects_short_name():
     with pytest.raises(ValidationError):
-        ProjectCreate(nome="x", codigo="P1", areaResponsavel="Pesquisa")
+        ProjectCreate(
+            nome="x",
+            areaResponsavelId="PESQUISA",
+            areaResponsavel="Pesquisa",
+        )
 
 
 def test_project_rejects_empty_responsible_area():
     with pytest.raises(ValidationError):
-        ProjectCreate(nome="Projeto válido", codigo="P1", areaResponsavel="")
+        ProjectCreate(
+            nome="Projeto válido",
+            areaResponsavelId="PESQUISA",
+            areaResponsavel="",
+        )
 
 
 def test_project_can_be_created_without_groups_roles_or_members():
     project = ProjectCreate(
         nome="Área sem acessos iniciais",
+        areaResponsavelId="PESQUISA",
         areaResponsavel="Pesquisa",
     )
 

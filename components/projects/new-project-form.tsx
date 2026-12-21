@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import useSWR from "swr"
 import { PageHeader } from "@/components/shared/page-layout"
 import { useRouter } from "next/navigation"
 import {
@@ -38,16 +39,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { useCatalogs } from "@/hooks/use-catalogs"
-import {
   createProject,
+  getProjectCodePreview,
   ApiError,
   getProjectFolderAccess,
   recordAuditEvent,
@@ -71,6 +64,8 @@ type NewProjectFormProps = {
   initialParentFolder?: string
   initialResponsibleId?: string
   initialDescription?: string
+  initialResponsibleArea?: string
+  initialResponsibleAreaId?: string
   useSessionResponsibleFallback?: boolean
 }
 
@@ -86,17 +81,18 @@ export function NewProjectForm({
   initialParentFolder = "",
   initialResponsibleId = "",
   initialDescription = "",
+  initialResponsibleArea = "",
+  initialResponsibleAreaId = "",
   useSessionResponsibleFallback = true,
 }: NewProjectFormProps) {
   const router = useRouter()
   const fieldId = (id: string) => idPrefix ? `${idPrefix}-${id}` : id
-  const { areas, isLoading: areasLoading } = useCatalogs()
   const [nome, setNome] = useState("")
-  const [codigo, setCodigo] = useState("")
   const [criadoEm, setCriadoEm] = useState(
     () => new Date().toISOString().slice(0, 10)
   )
-  const [areaResponsavel, setAreaResponsavel] = useState("")
+  const [areaResponsavel, setAreaResponsavel] = useState(initialResponsibleArea)
+  const [areaResponsavelId, setAreaResponsavelId] = useState(initialResponsibleAreaId)
   const [gestorProjeto, setGestorProjeto] = useState(
     initialResponsibleId ||
       (useSessionResponsibleFallback
@@ -120,14 +116,22 @@ export function NewProjectForm({
     projectName: string
   } | null>(null)
 
+  const codePreviewKey = areaResponsavelId && areaResponsavel
+    ? ["project-code-preview", areaResponsavelId, areaResponsavel] as const
+    : null
+  const { data: codePreview, error: codePreviewError, isLoading: isCodePreviewLoading } = useSWR(
+    codePreviewKey,
+    ([, areaId, areaName]) => getProjectCodePreview(areaId, areaName),
+    { revalidateOnFocus: false, shouldRetryOnError: false },
+  )
   const isBusy = isSubmitting || isSyncingNetwork || syncSummary !== null
   const isCurrentRitmVerified = isRitmNumberVerified(numeroTarefaSnow, verifiedRitmNumber)
   const canCreateProject = !ritmLookupStatus && !isSearchingRitm && isCurrentRitmVerified && hasCompleteNetworkAreaForm([
     numeroTarefaSnow,
     nome,
-    codigo,
     criadoEm,
     areaResponsavel,
+    areaResponsavelId,
     gestorProjeto,
     pastaMae,
     descricao,
@@ -176,6 +180,16 @@ export function NewProjectForm({
     router.push(`/projetos/${syncSummary.projectId}`)
   }
 
+  function clearRitmPrefilledFields() {
+    setGestorProjeto(useSessionResponsibleFallback ? currentUser.chaveCav4 || currentUser.userId || "" : "")
+    setPastaMae("")
+    setNome("")
+    setDescricao("")
+    setAreaResponsavel("")
+    setAreaResponsavelId("")
+    setHasUnsavedChanges(true)
+  }
+
   async function handleRitmLookup() {
     const ritmNumber = numeroTarefaSnow.trim().toUpperCase()
     if (!/^RITM\d{5,}$/.test(ritmNumber)) {
@@ -188,14 +202,6 @@ export function NewProjectForm({
     setVerifiedRitmNumber(null)
     setRitmLookupStatus(null)
     setIsSearchingRitm(true)
-
-    function clearRitmPrefilledFields() {
-      setGestorProjeto(useSessionResponsibleFallback ? currentUser.chaveCav4 || currentUser.userId || "" : "")
-      setPastaMae("")
-      setNome("")
-      setDescricao("")
-      setHasUnsavedChanges(true)
-    }
 
     clearRitmPrefilledFields()
 
@@ -223,11 +229,15 @@ export function NewProjectForm({
         .map((field) => getFormFieldValue(formData, field))
         .find(Boolean)
       const actionDescription = getFormFieldValue(formData, "item_action")
+      const responsibleArea = getFormFieldValue(formData, "CB_QUAL_AREA_DE_NEGOCIO")
+      const responsibleAreaId = getFormFieldId(formData, "CB_QUAL_AREA_DE_NEGOCIO")
 
       if (responsible) setGestorProjeto(responsible)
       if (parentFolder) setPastaMae(parentFolder)
       if (areaName) setNome(areaName)
       if (actionDescription) setDescricao(actionDescription)
+      if (responsibleArea) setAreaResponsavel(responsibleArea)
+      if (responsibleAreaId) setAreaResponsavelId(responsibleAreaId)
       setVerifiedRitmNumber(ritmNumber)
       setHasUnsavedChanges(true)
       toast.success("Dados do RITM carregados", { description: "Confira os campos preenchidos antes de criar a área." })
@@ -264,8 +274,8 @@ export function NewProjectForm({
     try {
       const { project } = (await createProject({
         nome: nome.trim(),
-        codigo: codigo || undefined,
         criadoEm,
+        areaResponsavelId: areaResponsavelId.trim(),
         areaResponsavel: areaResponsavel.trim(),
         gestoresIds: [gestorProjeto.trim()],
         numeroTarefaSnow: numeroTarefaSnow.trim(),
@@ -480,31 +490,36 @@ export function NewProjectForm({
                   <Input id={fieldId("nome")} value={nome} onChange={(e) => { setNome(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: Caracterização de Reservatórios" required />
                 </Field>
                 <Field className="rounded-xl border border-petrobras-green/35 bg-gradient-to-br from-petrobras-green/10 to-petrobras-yellow/10 p-3 shadow-sm shadow-petrobras-green/10 sm:p-4">
-                  <FieldLabel htmlFor={fieldId("area")} className="font-semibold text-petrobras-green">Área (gerência) responsável</FieldLabel>
-                  <Select
+                  <FieldLabel htmlFor={fieldId("area")} className="font-semibold text-petrobras-green">Área responsável · ServiceNow</FieldLabel>
+                  <Input
+                    id={fieldId("area")}
                     value={areaResponsavel}
-                    onValueChange={(value) => {
-                      const selected = areas.find((area) => area.nome === value)
-                      setAreaResponsavel(value ?? "")
-                      setCodigo(selected?.proximoCodigo ?? `${selected?.prefixo ?? ""}-${String(selected?.next_number ?? 1).padStart(4, "0")}`)
-                      setHasUnsavedChanges(true)
-                    }}
-                  >
-                    <SelectTrigger id={fieldId("area")} disabled={areasLoading} aria-required="true">
-                      <SelectValue placeholder={areasLoading ? "Carregando áreas..." : "Selecione a área primeiro"} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {areas.map((area) => <SelectItem key={area.id} value={area.nome}>{area.nome} · {area.prefixo}</SelectItem>)}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  <FieldDescription>O identificador é gerado automaticamente conforme a área selecionada.</FieldDescription>
+                    readOnly
+                    aria-required="true"
+                    placeholder="Busque um RITM para carregar a área"
+                  />
+                  <FieldDescription>
+                    {areaResponsavel && areaResponsavelId
+                      ? "Preenchida pelo campo CB_QUAL_AREA_DE_NEGOCIO no JSON do RITM."
+                      : areaResponsavel
+                        ? "O JSON trouxe o nome da área, mas não seu identificador estável. Verifique o RITM."
+                        : "A área será preenchida pelo campo CB_QUAL_AREA_DE_NEGOCIO ao consultar o RITM."}
+                  </FieldDescription>
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor={fieldId("codigo")}>Código ou identificador único</FieldLabel>
-                    <Input id={fieldId("codigo")} value={codigo} readOnly placeholder="Selecione uma área" />
+                    <Input
+                      id={fieldId("codigo")}
+                      value={codePreview?.codigo ?? ""}
+                      readOnly
+                      placeholder={isCodePreviewLoading ? "Calculando..." : codePreviewError ? "Será gerado ao salvar" : "Aguardando área do RITM"}
+                    />
+                    <FieldDescription>
+                      {codePreviewError
+                        ? "A prévia está indisponível; o identificador será gerado ao salvar."
+                        : "Prévia do próximo identificador; o código definitivo é reservado ao salvar."}
+                    </FieldDescription>
                   </Field>
                   <Field>
                     <FieldLabel htmlFor={fieldId("criadoEm")}>Data de criação</FieldLabel>

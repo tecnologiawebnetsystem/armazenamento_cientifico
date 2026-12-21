@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { GripVerticalIcon, LocateFixedIcon, Maximize2Icon, MinusIcon, XIcon } from "lucide-react"
 import { NewProjectForm } from "@/components/projects/new-project-form"
 import { getRitmColorTheme } from "@/components/servicenow/ritm-color-theme"
@@ -17,6 +17,8 @@ type ProjectCreationWindowProps = {
   initialParentFolder: string
   initialResponsibleId: string
   initialDescription: string
+  initialResponsibleArea: string
+  initialResponsibleAreaId: string
   idPrefix: string
   currentUser: SessionUser
   windowIndex: number
@@ -33,6 +35,8 @@ export function ProjectCreationWindow({
   initialParentFolder,
   initialResponsibleId,
   initialDescription,
+  initialResponsibleArea,
+  initialResponsibleAreaId,
   idPrefix,
   currentUser,
   windowIndex,
@@ -67,10 +71,10 @@ export function ProjectCreationWindow({
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
-  function getMaxTop() {
+  const getMaxTop = useCallback(() => {
     const headerHeight = dialogRef.current?.querySelector('[role="group"]')?.getBoundingClientRect().height ?? 56
     return Math.max(8, window.innerHeight - headerHeight - 8)
-  }
+  }, [])
 
   function moveDialog(event: ReactPointerEvent<HTMLDivElement>) {
     if (!dragStart.current) return
@@ -126,7 +130,7 @@ export function ProjectCreationWindow({
     }
     window.addEventListener("resize", keepDialogInViewport)
     return () => window.removeEventListener("resize", keepDialogInViewport)
-  }, [position])
+  }, [position, getMaxTop])
 
   const dialogStyle = position
     ? { left: position.left, top: position.top, transform: "none", translate: "0 0" }
@@ -198,6 +202,8 @@ export function ProjectCreationWindow({
               initialParentFolder={initialParentFolder}
               initialResponsibleId={initialResponsibleId}
               initialDescription={initialDescription}
+              initialResponsibleArea={initialResponsibleArea}
+              initialResponsibleAreaId={initialResponsibleAreaId}
               onCancel={() => requestClose()}
               onCreated={() => requestClose(true)}
               onBusyChange={setIsBusy}

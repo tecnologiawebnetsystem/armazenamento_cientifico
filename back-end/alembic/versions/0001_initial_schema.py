@@ -359,6 +359,17 @@ def upgrade() -> None:
         ),
         schema=SCHEMA,
     )
+    op.create_table(
+        "servicenow_area_sequences",
+        sa.Column("area_key", sa.String(length=160), nullable=False),
+        sa.Column("area_name", sa.String(length=160), nullable=False),
+        sa.Column("prefix", sa.String(length=20), nullable=False),
+        sa.Column("next_number", sa.Integer(), nullable=False),
+        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+        sa.PrimaryKeyConstraint("area_key"),
+        sa.UniqueConstraint("prefix", name="uq_servicenow_area_sequences_prefix"),
+        schema=SCHEMA,
+    )
 
     # Índices que refletem `index=True` nos models (não recriados pelas UniqueConstraint acima).
     op.create_index("ix_users_user_id", "users", ["user_id"], unique=True)
@@ -413,6 +424,11 @@ def upgrade() -> None:
     op.execute(
         sa.text(
             f"GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE {SCHEMA}.servicenow_ritm_presence TO {RUNTIME_ROLE}"
+        )
+    )
+    op.execute(
+        sa.text(
+            f"GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE {SCHEMA}.servicenow_area_sequences TO {RUNTIME_ROLE}"
         )
     )
 
