@@ -526,6 +526,9 @@ export function NewProjectForm({
                     <Input id={fieldId("criadoEm")} type="date" value={criadoEm} onChange={(e) => { setCriadoEm(e.target.value); setHasUnsavedChanges(true) }} required />
                   </Field>
                 </div>
+                <FieldDescription className="md:whitespace-nowrap">
+                  Prévia do próximo identificador; o código definitivo é reservado ao salvar.
+                </FieldDescription>
               </section>
                 <section className="flex flex-col gap-3 border-t border-border/60 pt-4" aria-labelledby={fieldId("project-storage-heading")}>
                   {compact ? <h3 id={fieldId("project-storage-heading")} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Armazenamento</h3> : null}
