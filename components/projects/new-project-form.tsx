@@ -4,11 +4,14 @@ import { useEffect, useState } from "react"
 import { PageHeader } from "@/components/shared/page-layout"
 import { useRouter } from "next/navigation"
 import {
+  AlertTriangleIcon,
   CheckCircle2Icon,
   FolderOpenIcon,
   Loader2Icon,
   SearchIcon,
 } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { hasCompleteNetworkAreaForm, isScientificAreaRequestId } from "@/lib/servicenow-ritm-validation"
 import { toast } from "sonner"
 import {
   Field,
@@ -102,6 +105,7 @@ export function NewProjectForm({
   const [pastaMae, setPastaMae] = useState(initialParentFolder)
   const [descricao, setDescricao] = useState("")
   const [isSearchingRitm, setIsSearchingRitm] = useState(false)
+  const [isRitmInvalid, setIsRitmInvalid] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   const [operationAlert, setOperationAlert] = useState<{ title: string; description: string } | null>(null)
@@ -113,6 +117,16 @@ export function NewProjectForm({
   } | null>(null)
 
   const isBusy = isSubmitting || isSyncingNetwork || syncSummary !== null
+  const canCreateProject = !isRitmInvalid && hasCompleteNetworkAreaForm([
+    numeroTarefaSnow,
+    nome,
+    codigo,
+    criadoEm,
+    areaResponsavel,
+    gestorProjeto,
+    pastaMae,
+    descricao,
+  ])
 
   useEffect(() => {
     onBusyChange?.(isBusy)
@@ -174,6 +188,12 @@ export function NewProjectForm({
         return
       }
 
+      if (!isScientificAreaRequestId(record.id)) {
+        setIsRitmInvalid(true)
+        return
+      }
+
+      setIsRitmInvalid(false)
       const formData = record.dados_formulario
       const responsible = getFormFieldValue(formData, "opened_by") || getFormFieldValue(formData, "chave_cliente")
       const parentFolder = getFormFieldValue(formData, "CB_FORNECA_CAMINHO_DFS") || getFormFieldValue(formData, "caminho_dfs") || getFormFieldValue(formData, "dfs_path")
@@ -196,15 +216,12 @@ export function NewProjectForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (
-      !nome.trim() ||
-      !areaResponsavel.trim() ||
-      !gestorProjeto.trim() ||
-      !pastaMae.trim()
-    ) {
+    if (!canCreateProject) {
       setOperationAlert({
         title: "Verifique os campos obrigatórios",
-        description: "Preencha os campos obrigatórios, incluindo ao menos um gestor.",
+        description: isRitmInvalid
+          ? "Esse RITM não é uma solicitação para abertura de uma nova área de rede."
+          : "Preencha todos os campos do formulário antes de criar a área de rede.",
       })
       return
     }
@@ -393,6 +410,7 @@ export function NewProjectForm({
                       value={numeroTarefaSnow}
                       onChange={(e) => { setNumeroTarefaSnow(e.target.value); setHasUnsavedChanges(true) }}
                       placeholder="Ex.: RITM0012345"
+                      required
                       aria-describedby={fieldId("snow-help")}
                     />
                     <Button type="button" variant="outline" onClick={() => void handleRitmLookup()} disabled={isSearchingRitm || !numeroTarefaSnow.trim()} className="shrink-0 border-petrobras-green/30 text-petrobras-green hover:bg-petrobras-green/10">
@@ -402,10 +420,23 @@ export function NewProjectForm({
                   </div>
                   <FieldDescription id={fieldId("snow-help")}>A busca aceita identificadores RITM e preenche os dados encontrados na solicitação.</FieldDescription>
                 </Field>
-                <ResponsibleUserAutocomplete value={gestorProjeto} onChange={(value) => { setGestorProjeto(value); setHasUnsavedChanges(true) }} idPrefix={idPrefix} useSessionFallback={useSessionResponsibleFallback} />
+              </section>
+              {isRitmInvalid ? (
+                <Alert variant="destructive">
+                  <AlertTriangleIcon aria-hidden="true" />
+                  <AlertTitle>RITM incompatível</AlertTitle>
+                  <AlertDescription>
+                    Esse RITM não é uma solicitação para abertura de uma nova área de rede. Os demais campos estão desativados. Informe outro RITM e faça uma nova busca.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              <fieldset disabled={isRitmInvalid} className="contents">
+                <legend className="sr-only">Dados da nova área de rede</legend>
+                <section className="flex flex-col gap-3" aria-label="Dados da área de rede">
+                  <ResponsibleUserAutocomplete value={gestorProjeto} onChange={(value) => { setGestorProjeto(value); setHasUnsavedChanges(true) }} idPrefix={idPrefix} useSessionFallback={useSessionResponsibleFallback} />
                 <Field>
                   <FieldLabel htmlFor={fieldId("nome")}>Área de Rede</FieldLabel>
-                  <Input id={fieldId("nome")} value={nome} onChange={(e) => { setNome(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: Caracterização de Reservatórios" />
+                  <Input id={fieldId("nome")} value={nome} onChange={(e) => { setNome(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: Caracterização de Reservatórios" required />
                 </Field>
                 <Field className="rounded-xl border border-petrobras-green/35 bg-gradient-to-br from-petrobras-green/10 to-petrobras-yellow/10 p-3 shadow-sm shadow-petrobras-green/10 sm:p-4">
                   <FieldLabel htmlFor={fieldId("area")} className="font-semibold text-petrobras-green">Área (gerência) responsável</FieldLabel>
@@ -418,7 +449,7 @@ export function NewProjectForm({
                       setHasUnsavedChanges(true)
                     }}
                   >
-                    <SelectTrigger id={fieldId("area")} disabled={areasLoading}>
+                    <SelectTrigger id={fieldId("area")} disabled={areasLoading} aria-required="true">
                       <SelectValue placeholder={areasLoading ? "Carregando áreas..." : "Selecione a área primeiro"} />
                     </SelectTrigger>
                     <SelectContent>
@@ -436,21 +467,22 @@ export function NewProjectForm({
                   </Field>
                   <Field>
                     <FieldLabel htmlFor={fieldId("criadoEm")}>Data de criação</FieldLabel>
-                    <Input id={fieldId("criadoEm")} type="date" value={criadoEm} onChange={(e) => { setCriadoEm(e.target.value); setHasUnsavedChanges(true) }} />
+                    <Input id={fieldId("criadoEm")} type="date" value={criadoEm} onChange={(e) => { setCriadoEm(e.target.value); setHasUnsavedChanges(true) }} required />
                   </Field>
                 </div>
               </section>
-              <section className="flex flex-col gap-3 border-t border-border/60 pt-4" aria-labelledby={fieldId("project-storage-heading")}>
-                {compact ? <h3 id={fieldId("project-storage-heading")} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Armazenamento</h3> : null}
-                <Field>
+                <section className="flex flex-col gap-3 border-t border-border/60 pt-4" aria-labelledby={fieldId("project-storage-heading")}>
+                  {compact ? <h3 id={fieldId("project-storage-heading")} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Armazenamento</h3> : null}
+                  <Field>
                   <FieldLabel htmlFor={fieldId("pasta")}>Nome da pasta mãe do projeto</FieldLabel>
-                  <Input id={fieldId("pasta")} value={pastaMae} onChange={(e) => { setPastaMae(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: presal-caracterizacao" />
+                  <Input id={fieldId("pasta")} value={pastaMae} onChange={(e) => { setPastaMae(e.target.value); setHasUnsavedChanges(true) }} placeholder="Ex.: presal-caracterizacao" required />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor={fieldId("descricao")}>Descrição</FieldLabel>
-                  <Textarea id={fieldId("descricao")} value={descricao} onChange={(e) => { setDescricao(e.target.value); setHasUnsavedChanges(true) }} placeholder="Descreva o objetivo e o escopo da área de rede." rows={compact ? 2 : 4} />
+                  <Textarea id={fieldId("descricao")} value={descricao} onChange={(e) => { setDescricao(e.target.value); setHasUnsavedChanges(true) }} placeholder="Descreva o objetivo e o escopo da área de rede." rows={compact ? 2 : 4} required />
                 </Field>
-              </section>
+                </section>
+              </fieldset>
             </FieldGroup>
           </CardContent>
           <CardFooter className={compact ? "shrink-0 justify-end gap-2 border-t border-petrobras-green/15 bg-petrobras-green/5 px-4 py-3 sm:px-5" : "justify-end gap-2 border-t border-petrobras-green/15 bg-petrobras-green/5 px-5 py-4 sm:px-8"}>
@@ -466,7 +498,7 @@ export function NewProjectForm({
             <Button
               type="submit"
               className="bg-petrobras-green text-primary-foreground hover:bg-petrobras-green/90"
-              disabled={isSubmitting}
+              disabled={!canCreateProject || isSubmitting}
             >
               {isSubmitting && (
                 <Loader2Icon
